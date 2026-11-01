@@ -3,11 +3,21 @@ import { AlertCircle, CheckCircle2, ClipboardList, MailCheck, CalendarClock, Han
 
 import heroRooftop from "@/assets/hero-rooftop.jpg";
 import { SectionTitle } from "@/components/portal/AppShell";
+import { EventReadiness } from "@/components/portal/EventReadiness";
 import { EventTimeline } from "@/components/portal/EventTimeline";
 import { MatchingSummaryCard } from "@/components/portal/MatchingOverview";
 import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
-import { activity, currentEvent, eventStats } from "@/lib/mock-data";
+import {
+  PENDING,
+  activity,
+  communicationLabel,
+  currentEvent,
+  deriveEventStatus,
+  eventStats,
+  eventStatusLabel,
+  matchingLabel,
+} from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -24,6 +34,7 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const e = currentEvent;
+  const status = eventStatusLabel[deriveEventStatus(e)];
   return (
     <div className="mx-auto max-w-[1320px] space-y-6">
       {/* Hero */}
@@ -45,20 +56,22 @@ function Dashboard() {
           <div>
             <h1 className="font-display text-5xl leading-none md:text-6xl">{e.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm opacity-90">
-              <span>08 октомври 2026</span>
+              <span>{e.dateLabel}</span>
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="size-3.5 text-gold" /> {e.time}
+                <Clock className="size-3.5 text-gold" /> {e.time ?? PENDING}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="size-3.5 text-gold" /> {e.city}
+                <MapPin className="size-3.5 text-gold" /> {e.venue ?? PENDING} · {e.city}
               </span>
             </div>
           </div>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-wrap gap-2">
-              <StatusPill tone="onDark">Регистрацията е отворена</StatusPill>
-              <StatusPill tone="onDark">Комуникацията е активна</StatusPill>
-              <StatusPill tone="onDark">Matching — готово за преглед</StatusPill>
+              <StatusPill tone="onDark">{status.label}</StatusPill>
+              <StatusPill tone="onDark">{communicationLabel[e.communication].label}</StatusPill>
+              <StatusPill tone="onDark">
+                {e.matchingEnabled ? `Matching — ${matchingLabel[e.matching].label.toLowerCase()}` : "Без matching"}
+              </StatusPill>
             </div>
             <div className="flex gap-2">
               <Button asChild variant="onDark" size="sm">
@@ -66,9 +79,11 @@ function Dashboard() {
                   Детайли за събитието
                 </Link>
               </Button>
-              <Button asChild variant="gold" size="sm">
-                <Link to="/results">Преглед на резултатите</Link>
-              </Button>
+              {e.matchingEnabled && (
+                <Button asChild variant="gold" size="sm">
+                  <Link to="/results">Преглед на резултатите</Link>
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -79,11 +94,23 @@ function Dashboard() {
         <Kpi icon={ClipboardList} label="Регистрации" value={eventStats.registrations} />
         <Kpi icon={CheckCircle2} label="Валидни профила" value={eventStats.valid} tone="success" />
         <Kpi icon={AlertCircle} label="За преглед" value={eventStats.needsReview} tone="warning" link />
-        <Kpi label="Жени" value={eventStats.women} tone="wine" balance={eventStats.women / eventStats.registrations} />
-        <Kpi label="Мъже" value={eventStats.men} tone="gold" balance={eventStats.men / eventStats.registrations} />
+        <Kpi
+          label="Жени"
+          value={`${e.women ?? "—"} / ${e.womenCapacity ?? "—"}`}
+          tone="wine"
+          balance={e.women !== null && e.womenCapacity ? e.women / e.womenCapacity : 0}
+        />
+        <Kpi
+          label="Мъже"
+          value={`${e.men ?? "—"} / ${e.menCapacity ?? "—"}`}
+          tone="gold"
+          balance={e.men !== null && e.menCapacity ? e.men / e.menCapacity : 0}
+        />
       </section>
 
-      <EventTimeline />
+      <EventReadiness event={e} />
+
+      <EventTimeline event={e} />
 
       <section className="grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr]">
         <div className="panel p-5">
@@ -95,14 +122,24 @@ function Dashboard() {
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">Имейл потоците през n8n</p>
           <ul className="mt-4 divide-y divide-border">
-            <CommRow icon={MailCheck} label="Имейли за потвърждение" value="96" sub="изпратени" tone="success" />
-            <CommRow icon={CalendarClock} label="Напомняния" value="80" sub="насрочени" tone="gold" />
-            <CommRow icon={Hand} label="Match имейли" value="0" sub="изпратени · чака одобрение" tone="wine" />
-            <CommRow icon={MessageSquareHeart} label="Благодарност" value="—" sub="насрочена за 09.10" tone="neutral" />
+            <CommRow icon={MailCheck} label="Имейли за потвърждение" value={String(eventStats.confirmationsSent)} sub="изпратени" tone="success" />
+            <CommRow icon={CalendarClock} label="Напомняния" value={String(eventStats.remindersScheduled)} sub="насрочени за 02.11" tone="gold" />
+            {e.matchingEnabled && (
+              <CommRow icon={Hand} label="Match имейли" value={String(eventStats.matchEmailsSent)} sub="изпратени · чака одобрение" tone="wine" />
+            )}
+            <CommRow icon={MessageSquareHeart} label="Последваща връзка" value="—" sub="насрочена за 06.11" tone="neutral" />
           </ul>
         </div>
 
-        <MatchingSummaryCard />
+        {e.matchingEnabled ? (
+          <MatchingSummaryCard />
+        ) : (
+          <div className="panel flex h-full flex-col justify-center p-5 text-center">
+            <h2 className="font-display text-2xl text-plum">Без matching</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Този формат не използва въпросник и matching.</p>
+          </div>
+        )}
+
 
         <div className="panel p-5">
           <SectionTitle title="Активност" hint="Днес" />
