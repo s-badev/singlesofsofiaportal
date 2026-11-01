@@ -8,3 +8,9 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Organizer Portal is a frontend prototype: all data comes from `src/lib/mock-data.ts`; swap those exports for real queries later instead of scattering fixtures in components.
+- Never implement matching logic in the portal — it only displays projections from the external deterministic engine.
+- Match emails must only be sent after an explicit organizer confirmation dialog; no automatic sends.
+- Shared portal UI lives in `src/components/portal/`; the app shell (sidebar/top bar) wraps `<Outlet />` in `src/routes/__root.tsx`.

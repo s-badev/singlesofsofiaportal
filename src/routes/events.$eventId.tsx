@@ -1,0 +1,192 @@
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+
+import { AutomationCards, CommunicationPanels } from "@/components/portal/Automations";
+import { EventTimeline } from "@/components/portal/EventTimeline";
+import { MatchEmailControl } from "@/components/portal/MatchEmailControl";
+import { MatchingAudit, MatchingOverview } from "@/components/portal/MatchingOverview";
+import { ParticipantsTable } from "@/components/portal/ParticipantsTable";
+import { ResultsView } from "@/components/portal/ResultsView";
+import { StatusPill } from "@/components/portal/StatusPill";
+import { SystemFlow } from "@/components/portal/SystemFlow";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { communicationLabel, currentEvent, getEvent, matchingLabel, registrationLabel } from "@/lib/mock-data";
+
+export const Route = createFileRoute("/events/$eventId")({
+  loader: ({ params }) => {
+    const event = getEvent(params.eventId);
+    if (!event) throw notFound();
+    return { event };
+  },
+  head: ({ loaderData }) => {
+    const name = loaderData?.event.name ?? "Събитие";
+    const title = `${name} — Singles of Sofia Organizer Portal`;
+    const description = loaderData
+      ? `${loaderData.event.dateLabel} · ${loaderData.event.venue}. Участници, автоматизации, matching и резултати.`
+      : "Детайли за събитие.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+      ],
+    };
+  },
+  component: EventDetail,
+});
+
+function EventDetail() {
+  const { event: e } = Route.useLoaderData();
+  const isCurrent = e.id === currentEvent.id;
+
+  const info: [string, string, boolean?][] = [
+    ["Event ID", e.id, true],
+    ["Име на събитието", e.name],
+    ["Дата", e.dateLabel],
+    ["Час", e.time],
+    ["Локация", `${e.venue}, ${e.city}`],
+    ["Tally форма", e.tallyForm, true],
+    ["Google Sheet", e.googleSheet],
+    ["Краен срок за регистрация", e.deadline],
+    ["Възраст — жени", e.womenAge],
+    ["Възраст — мъже", e.menAge],
+    ["Top N съвпадения", String(e.topN)],
+    ["Matching", matchingLabel[e.matching].label],
+    ["Автоматизации", communicationLabel[e.communication].label],
+  ];
+
+  return (
+    <div className="mx-auto max-w-[1320px]">
+      <Link to="/events" className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-wine">
+        <ArrowLeft className="size-3.5" /> Всички събития
+      </Link>
+
+      <div className="mb-6 grid gap-5 md:grid-cols-[220px_1fr] animate-rise">
+        <img src={e.image} alt="" width={944} height={704} className="aspect-[4/3] w-full rounded-lg object-cover shadow-soft" />
+        <div className="flex flex-col justify-center">
+          <div className="font-mono text-[11px] text-gold">{e.id}</div>
+          <h1 className="font-display text-5xl leading-none text-plum">{e.name}</h1>
+          <div className="mt-2 text-sm text-muted-foreground">
+            {e.dateLabel} · {e.time} · {e.venue}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <StatusPill tone={registrationLabel[e.registration].tone}>{registrationLabel[e.registration].label}</StatusPill>
+            <StatusPill tone={communicationLabel[e.communication].tone}>{communicationLabel[e.communication].label}</StatusPill>
+            <StatusPill tone={matchingLabel[e.matching].tone}>{matchingLabel[e.matching].label}</StatusPill>
+          </div>
+        </div>
+      </div>
+
+      <Tabs defaultValue="overview">
+        <TabsList className="mb-5 h-auto flex-wrap justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
+          {(
+            [
+            ["overview", "Преглед"],
+            ["participants", "Участници"],
+            ["automations", "Автоматизации"],
+            ["matching", "Matching"],
+            ["results", "Резултати"],
+            ] as const
+          ).map(([v, l]) => (
+            <TabsTrigger
+              key={v}
+              value={v}
+              className="-mb-px rounded-none border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground shadow-none data-[state=active]:border-wine data-[state=active]:bg-transparent data-[state=active]:text-wine data-[state=active]:shadow-none"
+            >
+              {l}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-5">
+          <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+            <div className="panel">
+              <div className="border-b border-border px-5 py-4">
+                <h2 className="font-display text-2xl text-plum">Информация за събитието</h2>
+              </div>
+              <dl className="grid sm:grid-cols-2">
+                {info.map(([k, v, mono]) => (
+                  <div key={k} className="border-b border-border/70 px-5 py-3 sm:odd:border-r">
+                    <dt className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{k}</dt>
+                    <dd className={mono ? "mt-0.5 inline-flex items-center gap-1 font-mono text-sm text-wine" : "mt-0.5 text-sm font-medium"}>
+                      {v}
+                      {k === "Tally форма" && <ExternalLink className="size-3" />}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="panel p-5">
+              <h2 className="font-display text-2xl text-plum">Баланс на групата</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Равен брой жени и мъже — основата на всяка вечер.</p>
+              <div className="mt-5 flex items-end justify-between">
+                <div>
+                  <div className="font-display text-5xl text-wine">{e.women}</div>
+                  <div className="text-xs text-muted-foreground">Жени · {e.womenAge}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-display text-5xl text-gold">{e.men}</div>
+                  <div className="text-xs text-muted-foreground">Мъже · {e.menAge}</div>
+                </div>
+              </div>
+              <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="bg-wine" style={{ width: `${e.registrations ? (e.women / e.registrations) * 100 : 50}%` }} />
+                <div className="flex-1 bg-gold" />
+              </div>
+            </div>
+          </div>
+          {isCurrent && <EventTimeline />}
+        </TabsContent>
+
+        <TabsContent value="participants">{isCurrent ? <ParticipantsTable /> : <Placeholder />}</TabsContent>
+
+        <TabsContent value="automations" className="space-y-5">
+          {isCurrent ? (
+            <>
+              <div className="panel p-5">
+                <div className="eyebrow mb-3 text-muted-foreground">Поток на данните</div>
+                <SystemFlow />
+              </div>
+              <AutomationCards />
+              <CommunicationPanels />
+            </>
+          ) : (
+            <Placeholder />
+          )}
+        </TabsContent>
+
+        <TabsContent value="matching" className="space-y-5">
+          {isCurrent ? (
+            <>
+              <MatchingOverview />
+              <MatchingAudit />
+            </>
+          ) : (
+            <Placeholder />
+          )}
+        </TabsContent>
+
+        <TabsContent value="results" className="space-y-5">
+          {isCurrent ? (
+            <>
+              <MatchEmailControl />
+              <ResultsView />
+            </>
+          ) : (
+            <Placeholder />
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function Placeholder() {
+  return (
+    <div className="panel px-6 py-14 text-center">
+      <p className="font-display text-2xl text-plum">Примерните данни са само за Before We Met</p>
+      <p className="mt-1 text-sm text-muted-foreground">Тук ще се появят реалните данни след свързване с Google Sheets и matching системата.</p>
+    </div>
+  );
+}
