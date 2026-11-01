@@ -193,12 +193,12 @@ function Kpi({
     gold: "text-gold",
   }[tone];
   const inner = (
-    <div className="panel h-full px-4 py-3.5 transition-colors hover:border-wine/30">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        {Icon && <Icon className={cn("size-4", color)} strokeWidth={1.6} />}
+    <div className="panel h-full min-w-0 px-4 py-3.5 transition-colors hover:border-wine/30">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 text-xs font-medium text-muted-foreground">{label}</span>
+        {Icon && <Icon className={cn("size-4 shrink-0", color)} strokeWidth={1.6} />}
       </div>
-      <div className={cn("mt-1 font-display text-4xl tabular-nums", tone === "neutral" ? "text-plum" : color)}>{value}</div>
+      <div className={cn("mt-1 font-display text-[clamp(1.875rem,9vw,2.25rem)] whitespace-nowrap tabular-nums", tone === "neutral" ? "text-plum" : color)}>{value}</div>
       {balance !== undefined ? (
         <div className="mt-2 flex h-1 overflow-hidden rounded-full bg-muted">
           <div className={cn("h-full", tone === "wine" ? "bg-wine" : "bg-gold")} style={{ width: `${balance * 100}%` }} />
