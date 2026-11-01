@@ -135,7 +135,7 @@ function EventDetail() {
                     <dt className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{k}</dt>
                     <dd className={mono ? "mt-0.5 inline-flex items-center gap-1 font-mono text-sm text-wine" : "mt-0.5 text-sm font-medium"}>
                       {v}
-                      {k === "Tally форма" && <ExternalLink className="size-3" />}
+                      {k === "Tally форма" && e.tallyForm && <ExternalLink className="size-3" />}
                     </dd>
                   </div>
                 ))}
