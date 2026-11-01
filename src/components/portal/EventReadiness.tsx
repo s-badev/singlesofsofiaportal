@@ -40,9 +40,9 @@ export function EventReadiness({ event = currentEvent }: { event?: PortalEvent }
       </div>
 
       <div className="grid lg:grid-cols-[1.4fr_1fr]">
-        <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 xl:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+        <dl className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
           {metrics.map((m) => (
-            <div key={m.label} className="min-w-0 bg-card px-4 py-4 sm:px-5">
+            <div key={m.label} className="min-w-0 border-r border-b border-border bg-card px-4 py-4 sm:px-5">
               <dt className="text-[11px] leading-tight text-muted-foreground">{m.label}</dt>
               <dd className={cn("mt-1 font-display text-3xl tabular-nums", m.tone)}>{m.value}</dd>
             </div>

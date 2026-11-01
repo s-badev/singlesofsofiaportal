@@ -140,9 +140,9 @@ export function MatchingReadiness() {
         <h2 className="font-display text-2xl text-plum">Готовност за matching</h2>
         <span className="text-xs text-muted-foreground">Одобрението от организатор е задължително</span>
       </div>
-      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4 xl:grid-cols-7 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+      <dl className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
         {rows.map((row) => (
-          <div key={row.label} className="min-w-0 bg-card px-4 py-3.5">
+          <div key={row.label} className="min-w-0 border-r border-b border-border bg-card px-4 py-3.5">
             <dt className="text-[11px] leading-tight text-muted-foreground">{row.label}</dt>
             <dd className={`mt-1 font-display text-2xl tabular-nums ${row.tone ?? "text-plum"}`}>{row.value}</dd>
           </div>
