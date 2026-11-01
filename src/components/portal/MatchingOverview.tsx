@@ -124,7 +124,7 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
 export function MatchingReadiness() {
   const r = matchingReadiness;
   const total = eventStats.registrations;
-  const rows: { label: string; value: string; tone?: string }[] = [
+  const rows: { label: string; value: string; tone?: string | undefined }[] = [
     { label: "Попълнени въпросници", value: `${fmt(r.questionnairesComplete)} / ${fmt(total)}` },
     { label: "Допустими участници", value: fmt(r.eligible) },
     { label: "Готови за matching", value: fmt(r.ready), tone: "text-wine" },
