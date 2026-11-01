@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader } from "@/components/portal/AppShell";
 import { MatchEmailControl } from "@/components/portal/MatchEmailControl";
-import { MatchingAudit, MatchingOverview } from "@/components/portal/MatchingOverview";
+import { MatchingAudit, MatchingOverview, MatchingReadiness } from "@/components/portal/MatchingOverview";
 
 export const Route = createFileRoute("/matching")({
   head: () => ({
@@ -21,6 +21,7 @@ function MatchingPage() {
     <div className="mx-auto max-w-[1320px] space-y-5">
       <PageHeader eyebrow="Готово за matching" title="Matching" description="Резултатите идват от отделната система. Тук ги преглеждате и одобрявате." />
       <MatchingOverview />
+      <MatchingReadiness />
       <MatchEmailControl />
       <MatchingAudit />
     </div>

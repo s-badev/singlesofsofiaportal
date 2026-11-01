@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { currentEvent, formatDateShort } from "@/lib/mock-data";
 import { PageHeader } from "@/components/portal/AppShell";
 import { MatchEmailControl } from "@/components/portal/MatchEmailControl";
 import { ResultsView } from "@/components/portal/ResultsView";
@@ -20,7 +21,7 @@ function ResultsPage() {
   return (
     <div className="mx-auto max-w-[1440px] space-y-5">
       <PageHeader
-        eyebrow="Before We Met · 08.10.2026"
+        eyebrow={`${currentEvent.name} · ${formatDateShort(currentEvent.date)}`}
         title="Резултати"
         description="Изберете участник, за да видите неговите топ съвпадения и детайла на всяка двойка."
       />

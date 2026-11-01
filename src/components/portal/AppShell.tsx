@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {currentEvent.name}
             </div>
             <div className="mt-1 text-[11px] text-sidebar-foreground/60">
-              {currentEvent.dateLabel} · 19:30
+              {currentEvent.dateLabel}{currentEvent.time ? ` · ${currentEvent.time}` : ""}
             </div>
           </Link>
         </div>
