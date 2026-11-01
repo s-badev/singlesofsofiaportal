@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentEvent, deriveEventStatus, events, getWorkflow, workflowTitles } from "@/lib/mock-data";
+import { activity, currentEvent, deriveEventStatus, events, getWorkflow, matchingLabel, readinessStages, workflowTitles } from "@/lib/mock-data";
 
 const at = (date: string, registrationDeadline: string | null = null, registrationOpensAt: string | null = null) => ({
   date,
@@ -57,5 +57,14 @@ describe("timeline depends on matchingEnabled", () => {
     expect(getWorkflow(halloween).map((s) => s.title)).toEqual([
       "Регистрация", "Валидиране", "Напомняне", "Събитие", "Последваща връзка",
     ]);
+  });
+});
+
+describe("current event matching has not run yet", () => {
+  it("is labelled ready to start, with 92 ready and no completed run in activity", () => {
+    expect(matchingLabel[currentEvent.matching].label).toBe("Готово за стартиране");
+    expect(readinessStages.find((s) => s.label === "Matching")?.note).toBe("92 готови");
+    expect(readinessStages.find((s) => s.label === "Валидиране")?.note).toBe("4 за преглед");
+    expect(activity.some((a) => a.text.includes("завърши"))).toBe(false);
   });
 });

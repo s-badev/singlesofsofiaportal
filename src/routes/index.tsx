@@ -22,7 +22,6 @@ import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
 import {
   FOLLOW_UP_SEND_AT,
-  PENDING,
   REMINDER_SEND_AT,
   activity,
   communicationLabel,
@@ -73,10 +72,10 @@ function Dashboard() {
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm opacity-90">
               <span>{e.dateLabel}</span>
               <span className="inline-flex min-w-0 items-center gap-1.5">
-                <Clock className="size-3.5 shrink-0 text-gold" /> {e.time ?? PENDING}
+                <Clock className="size-3.5 shrink-0 text-gold" /> {e.time ?? "Часът се уточнява"}
               </span>
               <span className="inline-flex min-w-0 items-center gap-1.5">
-                <MapPin className="size-3.5 shrink-0 text-gold" /> {e.venue ?? PENDING} · {e.city}
+                <MapPin className="size-3.5 shrink-0 text-gold" /> {e.venue ?? "Локацията се уточнява"} · {e.city}
               </span>
             </div>
           </div>
