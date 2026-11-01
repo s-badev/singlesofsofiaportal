@@ -273,11 +273,14 @@ export function dateOrPending(iso: string | null, missing: string = PENDING) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Participants                                                         */
+/* Participants (current event: The Taste of Connection 2)              */
 /* ------------------------------------------------------------------ */
 
 export type Gender = "F" | "M";
-export type RegState = "valid" | "needs_review" | "withdrawn";
+/** Questionnaire / registration validation result. */
+export type RegState = "valid" | "needs_review";
+/** The organizer's own decision about the person, separate from validation. */
+export type OrganizerStatus = "active" | "withdrawn" | "excluded";
 
 export interface Participant {
   id: string;
@@ -286,11 +289,15 @@ export interface Participant {
   age: number;
   registeredAt: string;
   registration: RegState;
-  questionnaire: "complete" | "incomplete";
-  confirmation: "sent" | "pending";
-  reminder: "scheduled" | "delivered" | "none";
-  matching: "ready" | "review" | "none";
-  matchEmail: "sent" | "pending" | "none";
+  /** Attendance confirmed (valid registration + confirmation email delivered). */
+  attendance: "confirmed" | "pending";
+  organizerStatus: OrganizerStatus;
+  questionnaire: "complete" | "needs_review";
+  confirmation: "sent" | "pending" | "failed";
+  reminder: "scheduled" | "sent" | "failed" | "none";
+  matching: "ready" | "waiting" | "none";
+  matchEmail: "waiting" | "approved" | "sent" | "none";
+  lastActivity: { at: string; text: string };
   issue?: string | undefined;
 }
 
@@ -319,12 +326,12 @@ const menNames = [
   "Кирил Шопов", "Васил Гочев", "Камен Дочев", "Лъчезар Рачев", "Трифон Мадолев",
 ];
 
-// Fixed English transliterations used in the brief's examples.
+// Fixed names used in the brief's examples.
 const nameOverrides: Record<string, string> = {
-  P017: "Anna Petrova",
-  P064: "Ivan Ivanov",
-  P071: "Georgi Petrov",
-  P093: "Martin Dimitrov",
+  P017: "Анна Петрова",
+  P064: "Иван Иванов",
+  P071: "Георги Петров",
+  P093: "Мартин Димитров",
 };
 
 const needsReview: Record<string, string> = {
@@ -333,9 +340,17 @@ const needsReview: Record<string, string> = {
   P078: "Дублирана регистрация (същият имейл)",
   P089: "Непълен въпросник — липсват 2 задължителни въпроса",
 };
+const incompleteQuestionnaire = new Set(["P034", "P089"]);
 
-// Valid participants whose matching needs a manual look before emails go out.
-const matchReview = new Set(["P012", "P039", "P058", "P097"]);
+// Valid participants who were held out of the matching run until the organizer looks at them.
+const matchWaiting = new Set(["P012", "P039", "P058", "P097"]);
+const MATCH_WAITING_NOTE = "Липсва задължителна информация за matching";
+
+/** Prototype timestamps — "today" is PROTOTYPE_TODAY (01.11). */
+export const MATCHING_RUN_AT = "31.10 · 22:14";
+export const REVIEW_FLAGGED_AT = "31.10 · 18:40";
+export const REMINDER_SEND_AT = "02.11 · 10:00";
+export const FOLLOW_UP_SEND_AT = "06.11 · 11:00";
 
 function pad(n: number) {
   return n.toString().padStart(3, "0");
@@ -343,7 +358,6 @@ function pad(n: number) {
 
 function buildParticipants(): Participant[] {
   const list: Participant[] = [];
-  let validIndex = 0;
   for (let i = 1; i <= 100; i++) {
     const id = `P${pad(i)}`;
     const gender: Gender = i <= 50 ? "F" : "M";
@@ -356,7 +370,7 @@ function buildParticipants(): Participant[] {
     const registeredAt = `${day.toString().padStart(2, "0")}.10 · ${hour}:${minute.toString().padStart(2, "0")}`;
     const issue = needsReview[id];
     const valid = !issue;
-    if (valid) validIndex++;
+    const waiting = valid && matchWaiting.has(id);
     list.push({
       id,
       name,
@@ -364,12 +378,19 @@ function buildParticipants(): Participant[] {
       age,
       registeredAt,
       registration: valid ? "valid" : "needs_review",
-      questionnaire: id === "P089" || id === "P034" ? "incomplete" : "complete",
+      attendance: valid ? "confirmed" : "pending",
+      organizerStatus: "active",
+      questionnaire: incompleteQuestionnaire.has(id) ? "needs_review" : "complete",
       confirmation: valid ? "sent" : "pending",
-      reminder: valid ? (validIndex <= 80 ? "scheduled" : "none") : "none",
-      matching: valid ? (matchReview.has(id) ? "review" : "ready") : "none",
-      matchEmail: valid ? "pending" : "none",
-      issue,
+      reminder: valid ? "scheduled" : "none",
+      matching: valid ? (waiting ? "waiting" : "ready") : "none",
+      matchEmail: valid && !waiting ? "waiting" : "none",
+      lastActivity: !valid
+        ? { at: REVIEW_FLAGGED_AT, text: "Маркиран за преглед" }
+        : waiting
+          ? { at: MATCHING_RUN_AT, text: "Задържан от matching — чака преглед" }
+          : { at: MATCHING_RUN_AT, text: "Включен в matching run" },
+      issue: issue ?? (waiting ? MATCH_WAITING_NOTE : undefined),
     });
   }
   return list;
@@ -382,41 +403,128 @@ export function getParticipant(id: string) {
 }
 
 const valid = participants.filter((p) => p.registration === "valid");
+const confirmed = participants.filter((p) => p.attendance === "confirmed");
 
+/** Every participant counter in the portal comes from here. */
 export const eventStats = {
   registrations: participants.length,
   valid: valid.length,
   needsReview: participants.filter((p) => p.registration === "needs_review").length,
   women: participants.filter((p) => p.gender === "F").length,
   men: participants.filter((p) => p.gender === "M").length,
-  validWomen: valid.filter((p) => p.gender === "F").length,
-  validMen: valid.filter((p) => p.gender === "M").length,
+  confirmed: confirmed.length,
+  confirmedWomen: confirmed.filter((p) => p.gender === "F").length,
+  confirmedMen: confirmed.filter((p) => p.gender === "M").length,
+  withdrawn: participants.filter((p) => p.organizerStatus === "withdrawn").length,
+  excluded: participants.filter((p) => p.organizerStatus === "excluded").length,
   confirmationsSent: participants.filter((p) => p.confirmation === "sent").length,
-  remindersScheduled: participants.filter((p) => p.reminder !== "none").length,
   matchEmailsSent: participants.filter((p) => p.matchEmail === "sent").length,
   matchReady: participants.filter((p) => p.matching === "ready").length,
-  matchReview: participants.filter((p) => p.matching === "review").length,
-  /** Valid profiles that still lack information required before matching. */
+  /** Valid profiles held out of matching until the organizer reviews them. */
+  matchReview: participants.filter((p) => p.matching === "waiting").length,
+  /** Same people as matchReview: valid profiles missing information required for matching. */
   missingRequired: valid.filter((p) => p.matching !== "ready").length,
-  questionnairesComplete: participants.filter((p) => p.questionnaire === "complete").length,
+  /** Questionnaires that passed validation. */
+  validQuestionnaires: valid.length,
 };
 
-/** Matching readiness for the current event (projection only — no calculations here). */
-export const matchingReadiness = {
-  questionnairesComplete: eventStats.questionnairesComplete,
-  eligible: eventStats.valid,
-  ready: eventStats.matchReady,
-  matchingCompleted: true,
-  matchesForReview: eventStats.matchReview,
-  emailsApproved: 0,
-  emailsSent: eventStats.matchEmailsSent,
+/* ------------------------------------------------------------------ */
+/* Communication counters — single source of truth                     */
+/* ------------------------------------------------------------------ */
+
+const count = (pred: (p: Participant) => boolean) => participants.filter(pred).length;
+
+export const comms = {
+  confirmationSent: count((p) => p.confirmation === "sent"),
+  confirmationPending: count((p) => p.confirmation === "pending"),
+  confirmationFailed: count((p) => p.confirmation === "failed"),
+  reminderScheduled: count((p) => p.reminder === "scheduled"),
+  reminderSent: count((p) => p.reminder === "sent"),
+  reminderFailed: count((p) => p.reminder === "failed"),
+  matchEmailReady: count((p) => p.matchEmail === "waiting" || p.matchEmail === "approved"),
+  matchEmailSent: count((p) => p.matchEmail === "sent"),
+  matchEmailFailed: 0,
+  matchEmailHeld: count((p) => p.matching === "waiting"),
+  /** Thank-you goes to everyone with confirmed attendance, the day after the event. */
+  thanksScheduled: count((p) => p.attendance === "confirmed"),
+  thanksSent: 0,
 };
+
+/** Delivery problems that need a manual look. Empty when nothing failed. */
+export const failedEmails = participants
+  .filter((p) => p.confirmation === "failed" || p.reminder === "failed")
+  .map((p) => ({
+    id: p.id,
+    name: p.name,
+    flow: p.confirmation === "failed" ? "Потвърждение" : "Напомняне",
+    reason: "Неуспешна доставка",
+    at: p.lastActivity.at,
+  }));
 
 /** Places still open per gender, based on registrations vs capacity. */
 export function placesLeft(e: Pick<PortalEvent, "women" | "men" | "womenCapacity" | "menCapacity">) {
   const left = (n: number | null, cap: number | null) => (n !== null && cap !== null ? Math.max(0, cap - n) : null);
   return { women: left(e.women, e.womenCapacity), men: left(e.men, e.menCapacity) };
 }
+
+/* ------------------------------------------------------------------ */
+/* Integrations & matching provider (prototype states, no real links)  */
+/* ------------------------------------------------------------------ */
+
+export type MatchingProviderId = "claude_workflow" | "sos_engine";
+
+export interface MatchingProvider {
+  id: MatchingProviderId;
+  name: string;
+  status: "current" | "future";
+  description: string;
+  resultFormat: string;
+  /** Which result fields this provider actually returns. The UI shows only these. */
+  capabilities: { scores: boolean; dimensions: boolean };
+}
+
+export const matchingProviders: MatchingProvider[] = [
+  {
+    id: "claude_workflow",
+    name: "Claude Workflow",
+    status: "current",
+    description: "Текущият процес на организаторите за matching.",
+    resultFormat: "Подредени топ 3 match-а за всеки участник",
+    capabilities: { scores: false, dimensions: false },
+  },
+  {
+    id: "sos_engine",
+    name: "Singles of Sofia Matching Engine",
+    status: "future",
+    description: "Детерминистична система — бъдеща опция.",
+    resultFormat: "Взаимен резултат, покритие, A → B / B → A и обобщения по измерения",
+    capabilities: { scores: true, dimensions: true },
+  },
+];
+
+/** Swap this to change the provider; dashboard, matching and results follow it. */
+export const activeMatchingProvider = matchingProviders.find((p) => p.status === "current")!;
+
+export function getMatchingProvider(id: MatchingProviderId) {
+  return matchingProviders.find((p) => p.id === id)!;
+}
+
+export interface Integration {
+  name: string;
+  role: string;
+  state: "connected" | "future";
+  note?: string;
+}
+
+export const integrations: Integration[] = [
+  { name: "Tally", role: "Регистрации и въпросник", state: "connected" },
+  { name: "Google Sheets", role: "Оперативни данни за участниците", state: "connected" },
+  { name: "n8n", role: "Автоматизирана комуникация", state: "connected" },
+  { name: "Email / Gmail", role: "Изпращане на имейли до участниците", state: "connected" },
+  { name: "Claude Matching Workflow", role: "Matching за събитията с въпросник", state: "connected", note: "Текущ доставчик" },
+  { name: "Singles of Sofia Matching Engine", role: "Детерминистичен matching", state: "future" },
+  { name: "Organizer Projection", role: "Безопасни резултати за организатора", state: "future" },
+];
 
 /* ------------------------------------------------------------------ */
 /* Workflow timeline                                                    */
@@ -434,12 +542,12 @@ export interface WorkflowStep {
 
 /** Detailed prototype state for the current event (matching enabled). */
 const currentWorkflow: WorkflowStep[] = [
-  { n: "01", title: "Регистрация", status: "Завършена", state: "done", detail: "100 регистрации чрез Tally" },
-  { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: "96 валидни · 4 за преглед" },
-  { n: "03", title: "Напомняне", status: "Насрочено", state: "scheduled", detail: "02.11 · 3 дни преди събитието" },
-  { n: "04", title: "Matching", status: "Готово за преглед", state: "ready", detail: "2 218 оценени двойки" },
-  { n: "05", title: "Match имейли", status: "Нужно е ръчно одобрение", state: "manual", detail: "Изпращат се само от организатор" },
-  { n: "06", title: "Последваща връзка", status: "Насрочена", state: "scheduled", detail: "06.11 · благодарност и обратна връзка" },
+  { n: "01", title: "Регистрация", status: "Завършено", state: "done", detail: `${eventStats.registrations} регистрации чрез Tally` },
+  { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: `${eventStats.valid} валидни · ${eventStats.needsReview} за преглед` },
+  { n: "03", title: "Напомняне", status: "Планирано", state: "scheduled", detail: `${REMINDER_SEND_AT} · ${comms.reminderScheduled} участници` },
+  { n: "04", title: "Matching", status: "Готово за преглед", state: "ready", detail: `${activeMatchingProvider.name} · ${eventStats.matchReady} участници` },
+  { n: "05", title: "Match имейли", status: "Нужно е одобрение", state: "manual", detail: "Изпращат се само от организатор" },
+  { n: "06", title: "Последваща връзка", status: "Планирано", state: "scheduled", detail: `${FOLLOW_UP_SEND_AT} · благодарност и обратна връзка` },
 ];
 
 /** Steps depend on the format: matching events get Matching + Match emails, others get the Event itself. */
@@ -455,7 +563,7 @@ export function getWorkflow(e: PortalEvent, today: string = PROTOTYPE_TODAY): Wo
   return workflowTitles(e.matchingEnabled).map((title, i) => ({
     n: String(i + 1).padStart(2, "0"),
     title,
-    status: past ? "Завършено" : "Очаква",
+    status: past ? "Завършено" : "Чака",
     state: past ? "done" : "waiting",
     detail: title === "Събитие" ? e.dateLabel : "",
   }));
@@ -463,29 +571,29 @@ export function getWorkflow(e: PortalEvent, today: string = PROTOTYPE_TODAY): Wo
 
 /** Compact readiness stages for the dashboard (current event). */
 export const readinessStages: { label: string; state: StepState; note: string }[] = [
-  { label: "Регистрация", state: "done", note: "100 регистрации" },
-  { label: "Валидиране", state: "manual", note: "4 за преглед" },
-  { label: "Комуникация", state: "done", note: "96 потвърждения" },
-  { label: "Matching", state: "ready", note: "4 двойки за преглед" },
+  { label: "Регистрация", state: "done", note: `${eventStats.registrations} регистрации` },
+  { label: "Валидиране", state: "manual", note: `${eventStats.needsReview} за преглед` },
+  { label: "Комуникация", state: "done", note: `${comms.confirmationSent} потвърждения` },
+  { label: "Matching", state: "ready", note: `${eventStats.matchReview} чакат преглед` },
   { label: "Събитие", state: "scheduled", note: formatDateShort(currentEvent.date) },
-  { label: "Последваща връзка", state: "scheduled", note: "06.11" },
+  { label: "Последваща връзка", state: "scheduled", note: FOLLOW_UP_SEND_AT.split(" · ")[0]! },
 ];
 
 /* ------------------------------------------------------------------ */
-/* Automations                                                          */
+/* Automations (all figures derived from `comms`)                       */
 /* ------------------------------------------------------------------ */
 
 export interface Automation {
-  key: string;
+  key: "confirmation" | "reminder" | "match" | "thanks";
   title: string;
   description: string;
   status: string;
   tone: Tone;
   lastRun: string;
   nextRun: string;
-  sent: number | null;
+  primaryLabel: string;
+  primary: number | null;
   failed: number | null;
-  summary: string;
 }
 
 export const automations: Automation[] = [
@@ -493,62 +601,89 @@ export const automations: Automation[] = [
     key: "confirmation",
     title: "Потвърждение на регистрация",
     description: "Изпраща се веднага след валидна регистрация.",
-    status: "Активна",
+    status: "Завършено",
     tone: "success",
-    lastRun: "Днес, 14:31",
-    nextRun: "При нова регистрация",
-    sent: 96,
-    failed: 0,
-    summary: "96 изпратени",
+    lastRun: "27.10 · 17:59",
+    nextRun: "Местата са запълнени",
+    primaryLabel: "Изпратени",
+    primary: comms.confirmationSent,
+    failed: comms.confirmationFailed,
   },
   {
     key: "reminder",
     title: "Напомняне за събитието",
-    description: "Насрочено — 3 дни преди събитието.",
-    status: "Насрочена",
+    description: "3 дни преди събитието.",
+    status: "Планирано",
     tone: "gold",
     lastRun: "Днес, 12:00 (подготовка)",
-    nextRun: "02 ноември, 10:00",
-    sent: 80,
-    failed: 0,
-    summary: "80 насрочени",
+    nextRun: REMINDER_SEND_AT,
+    primaryLabel: "Планирани",
+    primary: comms.reminderScheduled,
+    failed: comms.reminderFailed,
   },
   {
     key: "match",
     title: "Match имейл",
     description: "Никога не се изпраща автоматично.",
-    status: "Ръчно одобрение",
+    status: "Нужно е одобрение",
     tone: "wine",
     lastRun: "—",
     nextRun: "Очаква организатор",
-    sent: 0,
-    failed: null,
-    summary: "Очаква одобрение",
+    primaryLabel: "Готови",
+    primary: comms.matchEmailReady,
+    failed: comms.matchEmailFailed,
   },
   {
     key: "thanks",
     title: "Благодарност и обратна връзка",
-    description: "Насрочено — 1 ден след събитието.",
-    status: "Насрочена",
+    description: "1 ден след събитието.",
+    status: "Планирано",
     tone: "gold",
     lastRun: "—",
-    nextRun: "06 ноември, 11:00",
-    sent: null,
+    nextRun: FOLLOW_UP_SEND_AT,
+    primaryLabel: "Планирани",
+    primary: comms.thanksScheduled,
     failed: null,
-    summary: "Насрочена",
   },
 ];
 
 export const communicationStatus = [
-  { key: "confirmation", label: "Потвърждение", value: "96 / 96", sub: "доставени", progress: 100, tone: "success" as Tone, failed: 0 },
-  { key: "reminder", label: "Напомняне", value: "80 / 96", sub: "насрочени за доставка", progress: 83, tone: "gold" as Tone, failed: 2 },
-  { key: "match", label: "Match имейл", value: "—", sub: "Очаква одобрение", progress: 0, tone: "wine" as Tone, failed: 0 },
-  { key: "thanks", label: "Благодарност", value: "—", sub: "Насрочена за 06.11", progress: 0, tone: "neutral" as Tone, failed: 0 },
-];
-
-export const failedEmails = [
-  { id: "P022", name: "Михаела Христова", flow: "Напомняне", reason: "Пощенската кутия е пълна", at: "Днес, 12:00" },
-  { id: "P087", name: "Мирослав Доцев", flow: "Напомняне", reason: "Временна грешка при доставка", at: "Днес, 12:00" },
+  {
+    key: "confirmation",
+    label: "Потвърждение",
+    value: `${comms.confirmationSent} / ${eventStats.valid}`,
+    sub: "изпратени",
+    progress: Math.round((comms.confirmationSent / eventStats.valid) * 100),
+    tone: "success" as Tone,
+    failed: comms.confirmationFailed,
+  },
+  {
+    key: "reminder",
+    label: "Напомняне",
+    value: `${comms.reminderSent} / ${comms.reminderScheduled}`,
+    sub: `изпратени · планирано за ${REMINDER_SEND_AT}`,
+    progress: Math.round((comms.reminderSent / comms.reminderScheduled) * 100),
+    tone: "gold" as Tone,
+    failed: comms.reminderFailed,
+  },
+  {
+    key: "match",
+    label: "Match имейл",
+    value: `${comms.matchEmailSent} / ${comms.matchEmailReady}`,
+    sub: `изпратени · ${comms.matchEmailHeld} чакат преглед`,
+    progress: 0,
+    tone: "wine" as Tone,
+    failed: comms.matchEmailFailed,
+  },
+  {
+    key: "thanks",
+    label: "Благодарност",
+    value: `${comms.thanksSent} / ${comms.thanksScheduled}`,
+    sub: `изпратени · планирано за ${FOLLOW_UP_SEND_AT}`,
+    progress: 0,
+    tone: "neutral" as Tone,
+    failed: 0,
+  },
 ];
 
 export const systemFlow = [
@@ -556,31 +691,36 @@ export const systemFlow = [
   { label: "Google Sheets", sub: "Оперативни данни" },
   { label: "Потвърждение", sub: "n8n" },
   { label: "Напомняне", sub: "n8n" },
-  { label: "Одобрение на matching", sub: "Организатор" },
+  { label: "Matching", sub: activeMatchingProvider.name },
+  { label: "Одобрение", sub: "Организатор" },
   { label: "Match имейл", sub: "Ръчно" },
   { label: "Последваща връзка", sub: "n8n" },
 ];
 
 /* ------------------------------------------------------------------ */
-/* Matching (display-only projection from the external engine)          */
+/* Matching (display-only projection from the active provider)          */
 /* ------------------------------------------------------------------ */
 
+const TOP_N = currentEvent.topN;
+
 export const matchingSummary = {
-  validParticipants: 96,
-  possiblePairs: 2500,
-  eligiblePairs: 2218,
-  scoredPairs: 2218,
-  config: "real-v1",
-  status: "Готово за преглед",
-  lastRun: "31 октомври 2026, 22:14",
+  provider: activeMatchingProvider.name,
+  status: matchingLabel[currentEvent.matching].label,
+  lastRun: `31 октомври 2026, ${MATCHING_RUN_AT.split(" · ")[1]}`,
+  participantsInRun: eventStats.matchReady,
+  proposedMatches: eventStats.matchReady * TOP_N,
+  waiting: eventStats.matchReview,
+  approved: 0,
+  hasResults: true,
 };
 
 export const matchingAudit = [
-  { label: "Версия на алгоритъма", value: "sos-match 1.4.2" },
-  { label: "Версия на нормализацията", value: "norm-2026.09" },
-  { label: "Config ID", value: "real-v1" },
-  { label: "Input hash", value: "sha256:9f4c…e21a" },
-  { label: "Run ID", value: "run_2026-10-31T22:14:08Z_7a3d" },
+  { label: "Доставчик", value: activeMatchingProvider.name },
+  { label: "Event ID", value: currentEvent.id },
+  { label: "Run ID", value: "claude_2026-10-31T22:14_7a3d" },
+  { label: "Входни данни", value: `Google Sheet · ${eventStats.registrations} реда` },
+  { label: "Участници в run-а", value: String(eventStats.matchReady) },
+  { label: "Формат на резултата", value: activeMatchingProvider.resultFormat },
 ];
 
 export type Alignment = "Силно съвпадение" | "Добро припокриване" | "Съвместимо" | "Добро съвпадение" | "Частично съвпадение";
@@ -592,15 +732,23 @@ export interface Dimension {
   summary: Alignment;
 }
 
-export interface PairResult {
-  rank: number;
-  partnerId: string;
+export interface PairScores {
   mutual: number;
   coverage: number;
   aToB: number;
   bToA: number;
-  dimensions: Dimension[];
 }
+
+/** What the active provider returned for one ranked match. Optional fields exist only if the provider supplies them. */
+export interface PairResult {
+  rank: number;
+  partnerId: string;
+  scores?: PairScores | undefined;
+  dimensions?: Dimension[] | undefined;
+}
+
+export const rankLabel = (rank: number) =>
+  ({ 1: "Най-добър match", 2: "Втори match", 3: "Трети match" })[rank] ?? `Match #${rank}`;
 
 const dimensionLabels = [
   { key: "intentions", label: "Намерения за връзка" },
@@ -622,24 +770,28 @@ function dims(levels: number[]): Dimension[] {
   return dimensionLabels.map((d, i) => ({ ...d, level: levels[i] ?? 0, summary: summaryFor(levels[i] ?? 0) }));
 }
 
-// Hand-authored projection for the featured participant from the brief.
-const featured: Record<string, PairResult[]> = {
+type FullPair = Required<Pick<PairResult, "rank" | "partnerId">> & { scores: PairScores; dimensions: Dimension[] };
+
+/*
+ * Fixture shaped like the future engine's output. Under Claude Workflow only the
+ * ranking is passed through — scores and dimensions are stripped by getTopMatches.
+ */
+const featured: Record<string, FullPair[]> = {
   P017: [
-    { rank: 1, partnerId: "P064", mutual: 82, coverage: 85, aToB: 84, bToA: 80, dimensions: dims([0.9, 0.76, 0.68, 0.8, 0.79]) },
-    { rank: 2, partnerId: "P071", mutual: 79, coverage: 88, aToB: 81, bToA: 77, dimensions: dims([0.84, 0.8, 0.7, 0.74, 0.72]) },
-    { rank: 3, partnerId: "P093", mutual: 76, coverage: 82, aToB: 75, bToA: 77, dimensions: dims([0.78, 0.73, 0.82, 0.69, 0.7]) },
+    { rank: 1, partnerId: "P064", scores: { mutual: 82, coverage: 85, aToB: 84, bToA: 80 }, dimensions: dims([0.9, 0.76, 0.68, 0.8, 0.79]) },
+    { rank: 2, partnerId: "P071", scores: { mutual: 79, coverage: 88, aToB: 81, bToA: 77 }, dimensions: dims([0.84, 0.8, 0.7, 0.74, 0.72]) },
+    { rank: 3, partnerId: "P093", scores: { mutual: 76, coverage: 82, aToB: 75, bToA: 77 }, dimensions: dims([0.78, 0.73, 0.82, 0.69, 0.7]) },
   ],
 };
 
 /**
- * Stable placeholder projection for every other participant so the Results
- * screen is browsable. These are fixtures, not computed matches — the real
- * ranking comes from the external deterministic engine.
+ * Stable placeholder ranking for every other participant so the Results screen
+ * is browsable. These are fixtures, not computed matches.
  */
-function fixtureMatches(p: Participant): PairResult[] {
+function fixtureMatches(p: Participant): FullPair[] {
   const n = parseInt(p.id.slice(1), 10);
-  const pool = participants.filter((x) => x.gender !== p.gender && x.registration === "valid");
-  return [0, 1, 2].map((r) => {
+  const pool = participants.filter((x) => x.gender !== p.gender && x.matching === "ready");
+  return Array.from({ length: TOP_N }, (_, r) => {
     const partner = pool[(n * 7 + r * 11) % pool.length]!;
     const mutual = 84 - r * 3 - (n % 5);
     const offset = (n % 3) + 1;
@@ -647,29 +799,35 @@ function fixtureMatches(p: Participant): PairResult[] {
     return {
       rank: r + 1,
       partnerId: partner.id,
-      mutual,
-      coverage: 80 + ((n + r) % 10),
-      aToB: mutual + offset,
-      bToA: mutual - offset,
+      scores: { mutual, coverage: 80 + ((n + r) % 10), aToB: mutual + offset, bToA: mutual - offset },
       dimensions: dims([l(1), l(2), l(3), l(4), l(5)]),
     };
   });
 }
 
-export function getTopMatches(participantId: string): PairResult[] {
+/** Ranked matches as the given provider returns them; only participants in the run have results. */
+export function getTopMatches(participantId: string, provider: MatchingProvider = activeMatchingProvider): PairResult[] {
   const p = getParticipant(participantId);
-  if (!p || p.registration !== "valid") return [];
-  return featured[participantId] ?? fixtureMatches(p);
+  if (!p || p.matching !== "ready") return [];
+  const full = featured[participantId] ?? fixtureMatches(p);
+  return full.map((m) => ({
+    rank: m.rank,
+    partnerId: m.partnerId,
+    scores: provider.capabilities.scores ? m.scores : undefined,
+    dimensions: provider.capabilities.dimensions ? m.dimensions : undefined,
+  }));
 }
 
 /* ------------------------------------------------------------------ */
-/* Activity                                                             */
+/* Activity (current event, newest first)                               */
 /* ------------------------------------------------------------------ */
 
+const lastRegistered = [...participants].sort((a, b) => b.registeredAt.localeCompare(a.registeredAt))[0]!;
+
 export const activity = [
-  { time: "14:32", text: "Нов участник се регистрира", meta: "P100 · Tally", tone: "success" as Tone },
-  { time: "14:31", text: "Изпратен имейл за потвърждение", meta: "P100 · n8n", tone: "neutral" as Tone },
-  { time: "12:00", text: "Подготовката на напомнянията завърши", meta: "80 насрочени", tone: "gold" as Tone },
-  { time: "Вчера", text: "Google Sheet е синхронизиран", meta: "100 реда", tone: "neutral" as Tone },
-  { time: "Вчера", text: "4 регистрации са маркирани за преглед", meta: "Валидиране", tone: "warning" as Tone },
+  { time: "12:00", text: "Напомнянията са планирани", meta: `${comms.reminderScheduled} участници · изпращане ${REMINDER_SEND_AT} · n8n`, tone: "gold" as Tone },
+  { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
+  { time: "Вчера", text: "Matching run завърши", meta: `${activeMatchingProvider.name} · ${eventStats.matchReady} участници · ${eventStats.matchReview} чакат преглед`, tone: "wine" as Tone },
+  { time: "Вчера", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
+  { time: lastRegistered.registeredAt.split(" · ")[0]!, text: "Последна регистрация — местата са запълнени", meta: `${lastRegistered.id} · ${eventStats.women} жени / ${eventStats.men} мъже`, tone: "success" as Tone },
 ];
