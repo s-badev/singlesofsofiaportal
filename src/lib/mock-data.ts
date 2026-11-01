@@ -526,7 +526,7 @@ export const integrations: Integration[] = [
   { name: "Google Sheets", role: "Оперативни данни за участниците", state: "connected" },
   { name: "n8n", role: "Автоматизирана комуникация", state: "connected" },
   { name: "Email / Gmail", role: "Изпращане на имейли до участниците", state: "connected" },
-  { name: "Claude Matching Workflow", role: "Matching за събитията с въпросник", state: "connected", note: "Текущ доставчик" },
+  { name: "Claude Workflow", role: "Matching за събитията с въпросник", state: "connected", note: "Текущ matching provider" },
   { name: "Singles of Sofia Matching Engine", role: "Детерминистичен matching", state: "future" },
   { name: "Organizer Projection", role: "Безопасни резултати за организатора", state: "future" },
 ];
@@ -710,20 +710,16 @@ const TOP_N = currentEvent.topN;
 
 export const matchingSummary = {
   provider: activeMatchingProvider.name,
-  status: matchingLabel.ready_for_review.label,
-  lastRun: `31 октомври 2026, ${MATCHING_RUN_AT.split(" · ")[1]}`,
   participantsInRun: eventStats.matchReady,
   proposedMatches: eventStats.matchReady * TOP_N,
   waiting: eventStats.matchReview,
   approved: 0,
-  hasResults: true,
 };
 
 export const matchingAudit = [
   { label: "Доставчик", value: activeMatchingProvider.name },
   { label: "Event ID", value: currentEvent.id },
-  { label: "Run ID", value: "claude_2026-10-31T22:14_7a3d" },
-  { label: "Входни данни", value: `Google Sheet · ${eventStats.registrations} реда` },
+    { label: "Входни данни", value: `Google Sheet · ${eventStats.registrations} реда` },
   { label: "Участници в run-а", value: String(eventStats.matchReady) },
   { label: "Формат на резултата", value: activeMatchingProvider.resultFormat },
 ];
