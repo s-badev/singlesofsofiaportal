@@ -29,7 +29,7 @@ export const PROTOTYPE_TODAY = "2026-11-01";
 export const ARCHIVE_AFTER_DAYS = 30;
 
 export type EventStatus = "upcoming" | "registration_open" | "registration_closed" | "completed" | "archived";
-export type MatchingStatus = "not_started" | "ready_for_review" | "approved" | "sent" | "disabled";
+export type MatchingStatus = "not_started" | "ready_to_start" | "ready_for_review" | "approved" | "sent" | "disabled";
 export type CommunicationStatus = "active" | "scheduled" | "completed" | "paused";
 
 export interface PortalEvent {
@@ -124,7 +124,7 @@ export const events: PortalEvent[] = [
     date: "2026-11-05",
     image: pasta,
     matchingEnabled: true,
-    matching: "ready_for_review",
+    matching: "ready_to_start",
     communication: "active",
     // Prototype values that drive the participant fixtures below.
     womenCapacity: 50,
@@ -243,6 +243,7 @@ export const eventStatusLabel: Record<EventStatus, { label: string; tone: Tone }
 };
 export const matchingLabel: Record<MatchingStatus, { label: string; tone: Tone }> = {
   not_started: { label: "Чака", tone: "neutral" },
+  ready_to_start: { label: "Готово за стартиране", tone: "wine" },
   ready_for_review: { label: "Готово за преглед", tone: "wine" },
   approved: { label: "Одобрено", tone: "success" },
   sent: { label: "Изпратено", tone: "success" },
@@ -549,7 +550,7 @@ const currentWorkflow: WorkflowStep[] = [
   { n: "01", title: "Регистрация", status: "Завършено", state: "done", detail: `${eventStats.registrations} регистрации чрез Tally` },
   { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: `${eventStats.valid} валидни · ${eventStats.needsReview} за преглед` },
   { n: "03", title: "Напомняне", status: "Планирано", state: "scheduled", detail: `${REMINDER_SEND_AT} · ${comms.reminderScheduled} участници` },
-  { n: "04", title: "Matching", status: "Готово за преглед", state: "ready", detail: `${activeMatchingProvider.name} · ${eventStats.matchReady} участници` },
+  { n: "04", title: "Matching", status: "Готово за стартиране", state: "ready", detail: `${eventStats.matchReady} готови · ${activeMatchingProvider.name}` },
   { n: "05", title: "Match имейли", status: "Нужно е одобрение", state: "manual", detail: "Изпращат се само от организатор" },
   { n: "06", title: "Последваща връзка", status: "Планирано", state: "scheduled", detail: `${FOLLOW_UP_SEND_AT} · благодарност и обратна връзка` },
 ];
@@ -578,7 +579,7 @@ export const readinessStages: { label: string; state: StepState; note: string }[
   { label: "Регистрация", state: "done", note: `${eventStats.registrations} регистрации` },
   { label: "Валидиране", state: "manual", note: `${eventStats.needsReview} за преглед` },
   { label: "Комуникация", state: "done", note: `${comms.confirmationSent} потвърждения` },
-  { label: "Matching", state: "ready", note: `${eventStats.matchReview} чакат преглед` },
+  { label: "Matching", state: "ready", note: `${eventStats.matchReady} готови` },
   { label: "Събитие", state: "scheduled", note: formatDateShort(currentEvent.date) },
   { label: "Последваща връзка", state: "scheduled", note: FOLLOW_UP_SEND_AT.split(" · ")[0]! },
 ];
@@ -709,7 +710,7 @@ const TOP_N = currentEvent.topN;
 
 export const matchingSummary = {
   provider: activeMatchingProvider.name,
-  status: matchingLabel[currentEvent.matching].label,
+  status: matchingLabel.ready_for_review.label,
   lastRun: `31 октомври 2026, ${MATCHING_RUN_AT.split(" · ")[1]}`,
   participantsInRun: eventStats.matchReady,
   proposedMatches: eventStats.matchReady * TOP_N,
@@ -829,7 +830,7 @@ export function getTopMatches(participantId: string, provider: MatchingProvider 
 export const activity = [
   { time: "12:00", text: "Напомнянията са планирани", meta: `${comms.reminderScheduled} участници · изпращане ${REMINDER_SEND_AT} · n8n`, tone: "gold" as Tone },
   { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
-  { time: "Вчера", text: "Matching run завърши", meta: `${activeMatchingProvider.name} · ${eventStats.matchReady} участници · ${eventStats.matchReview} чакат преглед`, tone: "wine" as Tone },
+  { time: "Вчера", text: `${eventStats.matchReady} профила са готови за matching`, meta: `${activeMatchingProvider.name} · още не е стартиран`, tone: "wine" as Tone },
   { time: "Вчера", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
   { time: lastRegistered.registeredAt.split(" · ")[0]!, text: "Последна регистрация — местата са запълнени", meta: `${lastRegistered.id} · ${eventStats.women} жени / ${eventStats.men} мъже`, tone: "success" as Tone },
 ];

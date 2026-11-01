@@ -110,8 +110,8 @@ function EventDetail() {
           <div className="mt-2 text-sm text-muted-foreground">
             {[
               e.dateLabel,
-              e.time ?? (isPastEvent(e) ? null : `час: ${PENDING.toLowerCase()}`),
-              e.venue ?? (isPastEvent(e) ? e.city : `локация: ${PENDING.toLowerCase()}`),
+              e.time ?? (isPastEvent(e) ? null : "Часът се уточнява"),
+              e.venue ? `${e.venue}, ${e.city}` : isPastEvent(e) ? e.city : `Локацията се уточнява · ${e.city}`,
             ]
               .filter(Boolean)
               .join(" · ")}

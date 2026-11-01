@@ -26,7 +26,7 @@ export function EventReadiness({ event = currentEvent }: { event?: PortalEvent }
   const metrics = [
     { label: "Валидни анкети", value: `${s.validQuestionnaires} / ${s.registrations}`, sub: `${s.needsReview} за преглед`, tone: "text-plum" },
     ...(event.matchingEnabled
-      ? [{ label: "Готови за matching", value: String(s.matchReady), sub: `${s.matchReview} чакат преглед`, tone: "text-wine" }]
+      ? [{ label: "Готови за matching", value: String(s.matchReady), sub: "още не е стартиран", tone: "text-wine" }]
       : []),
     { label: "Напомняне", value: String(comms.reminderScheduled), sub: `планирани · ${REMINDER_SEND_AT}`, tone: "text-plum" },
   ];
