@@ -17,3 +17,4 @@
 - Event status is derived from dates via `deriveEventStatus()` and the `PROTOTYPE_TODAY` constant in mock-data; never hard-code status labels per event, so swapping in the real date makes the portal date-aware.
 - Unknown event fields are `null` and render as the shared `PENDING` text; never invent venue, time, ages or capacity.
 - The event timeline and matching UI follow each event's `matchingEnabled` flag: matching formats show Matching + Match emails, others show the Event step instead.
+- Responsive rule: no page-level horizontal scroll; wide content (nav strip, tables) scrolls inside its own container, and phone layouts switch to vertical/card variants (timeline, participants) instead of shrinking desktop rows.
