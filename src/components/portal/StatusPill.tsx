@@ -22,7 +22,7 @@ export const pillVariants = cva(
   },
 );
 
-const dotVariants = cva("size-1.5 rounded-full", {
+const dotVariants = cva("size-1.5 shrink-0 rounded-full", {
   variants: {
     tone: {
       success: "bg-success",
