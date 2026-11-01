@@ -27,7 +27,7 @@ function AutomationsPage() {
       <div className="panel p-5">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div className="eyebrow text-muted-foreground">Как се движат данните</div>
-          <span className="text-[11px] text-muted-foreground">Интеграциите все още не са свързани — показани са примерни данни.</span>
+          <span className="text-[11px] text-muted-foreground">Примерна интеграция · прототип, без реални връзки</span>
         </div>
         <SystemFlow />
       </div>

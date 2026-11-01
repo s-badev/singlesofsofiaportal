@@ -19,9 +19,18 @@ import {
   dateOrPending,
   deriveEventStatus,
   eventStatusLabel,
+  eventStats,
   getEvent,
+  isPastEvent,
   matchingLabel,
+  missingText,
+  type PortalEvent,
 } from "@/lib/mock-data";
+
+/** Confirmed counts exist only where participant fixtures exist (the current event). */
+function currentEventStats(e: PortalEvent) {
+  return e.id === currentEvent.id ? { women: eventStats.confirmedWomen, men: eventStats.confirmedMen } : null;
+}
 
 export const Route = createFileRoute("/events/$eventId")({
   loader: ({ params }) => {
@@ -51,26 +60,27 @@ function EventDetail() {
   const { event: e } = Route.useLoaderData();
   const isCurrent = e.id === currentEvent.id;
   const status = eventStatusLabel[deriveEventStatus(e)];
+  const missing = missingText(e);
 
   const info: [string, string, boolean?][] = [
     ["Event ID", e.id, true],
     ["Име на събитието", e.name],
     ["Дата", e.dateLabel],
-    ["Час", e.time ?? PENDING],
-    ["Локация", e.venue ?? PENDING],
+    ["Час", e.time ?? missing],
+    ["Локация", e.venue ?? missing],
     ["Град", e.city],
-    ["Статус на регистрацията", status.label],
+    ["Статус", status.label],
     ["Matching", e.matchingEnabled ? "Включен" : "Изключен"],
-    ["Възраст — жени", ageRange(e.womenAgeMin, e.womenAgeMax)],
-    ["Възраст — мъже", ageRange(e.menAgeMin, e.menAgeMax)],
-    ["Капацитет — жени", e.womenCapacity !== null ? String(e.womenCapacity) : PENDING],
-    ["Капацитет — мъже", e.menCapacity !== null ? String(e.menCapacity) : PENDING],
-    ["Tally форма", e.tallyForm ?? PENDING, !!e.tallyForm],
-    ["Google Sheet", e.googleSheet ?? PENDING],
-    ["Краен срок за регистрация", dateOrPending(e.registrationDeadline)],
-    ["Краен срок за въпросника", e.matchingEnabled ? dateOrPending(e.questionnaireDeadline) : "—"],
-    ["Напомняне", e.reminderTiming ?? PENDING],
-    ["Последваща връзка", e.followUpTiming ?? PENDING],
+    ["Възраст — жени", ageRange(e.womenAgeMin, e.womenAgeMax, missing)],
+    ["Възраст — мъже", ageRange(e.menAgeMin, e.menAgeMax, missing)],
+    ["Капацитет — жени", e.womenCapacity !== null ? String(e.womenCapacity) : missing],
+    ["Капацитет — мъже", e.menCapacity !== null ? String(e.menCapacity) : missing],
+    ["Tally форма", e.tallyForm ?? missing, !!e.tallyForm],
+    ["Google Sheet", e.googleSheet ?? missing],
+    ["Краен срок за регистрация", dateOrPending(e.registrationDeadline, missing)],
+    ["Краен срок за въпросника", e.matchingEnabled ? dateOrPending(e.questionnaireDeadline, missing) : "—"],
+    ["Напомняне", e.reminderTiming ?? missing],
+    ["Последваща връзка", e.followUpTiming ?? missing],
     ["Автоматизации", communicationLabel[e.communication].label],
   ];
 
@@ -98,11 +108,17 @@ function EventDetail() {
           <div className="font-mono text-[11px] text-gold">{e.id}</div>
           <h1 className="font-display text-[clamp(2.25rem,9vw,3rem)] leading-[0.95] text-plum [overflow-wrap:anywhere]">{e.name}</h1>
           <div className="mt-2 text-sm text-muted-foreground">
-            {e.dateLabel} · {e.time ?? `час: ${PENDING.toLowerCase()}`} · {e.venue ?? `локация: ${PENDING.toLowerCase()}`}
+            {[
+              e.dateLabel,
+              e.time ?? (isPastEvent(e) ? null : `час: ${PENDING.toLowerCase()}`),
+              e.venue ?? (isPastEvent(e) ? e.city : `локация: ${PENDING.toLowerCase()}`),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusPill tone={status.tone}>{status.label}</StatusPill>
-            <StatusPill tone={communicationLabel[e.communication].tone}>{communicationLabel[e.communication].label}</StatusPill>
+            <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
             <StatusPill tone={e.matchingEnabled ? matchingLabel[e.matching].tone : "neutral"}>
               {e.matchingEnabled ? matchingLabel[e.matching].label : "Без matching"}
             </StatusPill>
@@ -145,23 +161,31 @@ function EventDetail() {
               <h2 className="font-display text-2xl text-plum">Баланс на групата</h2>
               <p className="mt-1 text-xs text-muted-foreground">Равен брой жени и мъже — основата на всяка вечер.</p>
               {e.women === null || e.men === null ? (
-                <p className="mt-5 text-sm text-muted-foreground">Регистрации и капацитет: {PENDING.toLowerCase()}.</p>
+                <p className="mt-5 text-sm text-muted-foreground">
+                  {isPastEvent(e) ? "Няма въведени данни за регистрациите." : `Регистрации и капацитет: ${PENDING.toLowerCase()}.`}
+                </p>
               ) : (
                 <>
                   <div className="mt-5 flex items-end justify-between">
                     <div>
-                      <div className="font-display text-5xl text-wine">
+                      <div className="num text-4xl text-wine">
                         {e.women}
-                        <span className="text-2xl text-muted-foreground"> / {e.womenCapacity ?? "—"}</span>
+                        <span className="text-xl text-muted-foreground"> / {e.womenCapacity ?? "—"}</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">Жени · {ageRange(e.womenAgeMin, e.womenAgeMax)}</div>
+                      <div className="text-xs font-medium text-foreground">Жени · регистрирани / лимит</div>
+                      <div className="text-xs text-muted-foreground">
+                        {currentEventStats(e) ? `${currentEventStats(e)!.women} потвърдени · ` : ""}възраст {ageRange(e.womenAgeMin, e.womenAgeMax, missing)}
+                      </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-display text-5xl text-gold">
+                      <div className="num text-4xl text-gold">
                         {e.men}
-                        <span className="text-2xl text-muted-foreground"> / {e.menCapacity ?? "—"}</span>
+                        <span className="text-xl text-muted-foreground"> / {e.menCapacity ?? "—"}</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">Мъже · {ageRange(e.menAgeMin, e.menAgeMax)}</div>
+                      <div className="text-xs font-medium text-foreground">Мъже · регистрирани / лимит</div>
+                      <div className="text-xs text-muted-foreground">
+                        {currentEventStats(e) ? `${currentEventStats(e)!.men} потвърдени · ` : ""}възраст {ageRange(e.menAgeMin, e.menAgeMax, missing)}
+                      </div>
                     </div>
                   </div>
                   <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
@@ -228,7 +252,7 @@ function Placeholder() {
   return (
     <div className="panel px-6 py-14 text-center">
       <p className="font-display text-2xl text-plum">Примерните данни са само за {currentEvent.name}</p>
-      <p className="mt-1 text-sm text-muted-foreground">Тук ще се появят реалните данни след свързване с Google Sheets и matching системата.</p>
+      <p className="mt-1 text-sm text-muted-foreground">В прототипа детайлни данни за участниците има само за текущото събитие.</p>
     </div>
   );
 }

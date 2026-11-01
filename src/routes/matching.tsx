@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/portal/AppShell";
 import { MatchEmailControl } from "@/components/portal/MatchEmailControl";
 import { MatchingAudit, MatchingOverview, MatchingReadiness } from "@/components/portal/MatchingOverview";
+import { activeMatchingProvider, currentEvent, formatDateShort } from "@/lib/mock-data";
 
 export const Route = createFileRoute("/matching")({
   head: () => ({
@@ -19,7 +20,11 @@ export const Route = createFileRoute("/matching")({
 function MatchingPage() {
   return (
     <div className="mx-auto max-w-[1320px] space-y-5">
-      <PageHeader eyebrow="Готово за matching" title="Matching" description="Резултатите идват от отделната система. Тук ги преглеждате и одобрявате." />
+      <PageHeader
+        eyebrow={`${currentEvent.name} · ${formatDateShort(currentEvent.date)}`}
+        title="Matching"
+        description={`Резултатите идват от ${activeMatchingProvider.name} (текущ доставчик). Тук ги преглеждате и одобрявате.`}
+      />
       <MatchingOverview />
       <MatchingReadiness />
       <MatchEmailControl />

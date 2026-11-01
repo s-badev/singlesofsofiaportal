@@ -14,13 +14,23 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { eventStats, matchingReadiness } from "@/lib/mock-data";
+import { comms, eventStats } from "@/lib/mock-data";
+import { confirmMatchSend, useMatchSend } from "@/lib/prototype-state";
 
 export function MatchEmailControl() {
   const [confirm, setConfirm] = useState(false);
-  const ready = eventStats.matchReady;
-  const review = eventStats.matchReview;
+  const result = useMatchSend();
+  const ready = comms.matchEmailReady;
+  const review = comms.matchEmailHeld;
   const total = eventStats.valid;
+  const sent = !!result;
+
+  const steps = [
+    { label: "Matching завършен", state: "done" },
+    { label: "Преглед от организатор", state: sent ? "done" : "current" },
+    { label: `Готови за изпращане · ${ready}`, state: sent ? "done" : "todo" },
+    { label: sent ? "Изпратено" : "Изпращане на match имейли", state: sent ? "done" : "todo" },
+  ];
 
   return (
     <div className="panel overflow-hidden">
@@ -36,12 +46,7 @@ export function MatchEmailControl() {
             Името и контактът на най-доброто съвпадение се показват на участника само след одобрение.
           </p>
           <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
-            {[
-              { label: "Matching завършен", state: "done" },
-              { label: "Преглед от организатор", state: "current" },
-              { label: `Одобрени двойки · ${matchingReadiness.emailsApproved}`, state: "todo" },
-              { label: "Изпращане на match имейли", state: "todo" },
-            ].map((step, i) => (
+            {steps.map((step, i) => (
               <li key={step.label} className="inline-flex items-center gap-2">
                 {i > 0 && <span className="text-muted-foreground/50">→</span>}
                 <span
@@ -58,18 +63,26 @@ export function MatchEmailControl() {
               </li>
             ))}
           </ol>
-          <div className="mt-4 flex flex-wrap gap-6">
-            <Stat label="Участници" value={total} />
-            <Stat label="Готови" value={ready} accent />
-            <Stat label="Изискват преглед" value={review} warn />
-          </div>
+          {result ? (
+            <div className="mt-4 flex flex-wrap gap-6">
+              <Stat label="Изпратени" value={result.sent} accent />
+              <Stat label="Неуспешни" value={result.failed} />
+              <Stat label="Пропуснати · чакат преглед" value={result.skipped} warn />
+            </div>
+          ) : (
+            <div className="mt-4 flex flex-wrap gap-6">
+              <Stat label="Валидни профила" value={total} />
+              <Stat label="Готови" value={ready} accent />
+              <Stat label="Чакат преглед" value={review} warn />
+            </div>
+          )}
         </div>
         <div className="flex flex-col justify-center gap-2 border-t border-border bg-muted/40 p-5 md:border-t-0 md:border-l">
           <Button asChild className="h-11 md:h-9">
             <Link to="/results">Преглед на двойките</Link>
           </Button>
           <Button variant="outline" className="h-11 md:h-9" onClick={() => setConfirm(true)}>
-            <Send /> Изпрати match имейли
+            <Send /> {sent ? "Изпрати отново" : "Изпрати match имейли"}
           </Button>
         </div>
       </div>
@@ -78,25 +91,28 @@ export function MatchEmailControl() {
         <AlertDialogContent className="bg-card">
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display text-2xl font-medium text-plum">
-              Потвърдете изпращането
+              {sent ? "Повторно изпращане" : "Потвърдете изпращането"}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-base text-foreground">
-              Предстои да изпратите персонализирани match имейли на {ready} участници.
+              {sent
+                ? `Match имейлите вече са изпратени. Същите ${ready} участници ще получат имейла отново.`
+                : `Ще бъдат изпратени персонализирани match имейли до ${ready} участници.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="text-sm text-muted-foreground">
-            {review} участници изискват преглед и няма да получат имейл. Това действие не може да бъде отменено.
+            {review} участници остават за преглед и няма да получат имейл.
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel>Отказ</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() =>
-                toast("Изпращането е потвърдено", {
+              onClick={() => {
+                const r = confirmMatchSend();
+                toast(`${r.sent} изпратени · ${r.failed} неуспешни · ${r.skipped} чакат преглед`, {
                   description: "Прототип — няма връзка с n8n, нищо не е изпратено.",
-                })
-              }
+                });
+              }}
             >
-              Потвърди изпращането
+              {sent ? "Изпрати отново" : "Потвърди изпращането"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -108,9 +124,7 @@ export function MatchEmailControl() {
 function Stat({ label, value, accent, warn }: { label: string; value: number; accent?: boolean; warn?: boolean }) {
   return (
     <div>
-      <div className={`font-display text-4xl tabular-nums ${accent ? "text-wine" : warn ? "text-warning" : "text-plum"}`}>
-        {value}
-      </div>
+      <div className={`num text-3xl ${accent ? "text-wine" : warn ? "text-warning" : "text-plum"}`}>{value}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
   );

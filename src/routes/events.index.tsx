@@ -14,6 +14,7 @@ import {
   deriveEventStatus,
   eventStatusLabel,
   events,
+  isPastEvent,
   matchingLabel,
   type PortalEvent,
 } from "@/lib/mock-data";
@@ -103,15 +104,11 @@ function EventsPage() {
   );
 }
 
-const automationShort: Record<PortalEvent["communication"], string> = {
-  active: "активни",
-  scheduled: "насрочени",
-  completed: "приключили",
-  paused: "на пауза",
-};
-
 function EventRow({ e }: { e: PortalEvent }) {
   const status = eventStatusLabel[deriveEventStatus(e)];
+  const past = isPastEvent(e);
+  const noAges = e.womenAgeMin === null && e.menAgeMin === null;
+  const noCapacity = e.women === null && e.womenCapacity === null && e.men === null && e.menCapacity === null;
   return (
     <Link
       to="/events/$eventId"
@@ -136,25 +133,33 @@ function EventRow({ e }: { e: PortalEvent }) {
         <h3 className="mt-0.5 font-display text-[26px] leading-tight text-plum group-hover:text-wine">{e.name}</h3>
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3" /> {e.venue ? `${e.venue}, ${e.city}` : `${e.city} · локация: ${PENDING.toLowerCase()}`}
+            <MapPin className="size-3" /> {e.venue ? `${e.venue}, ${e.city}` : past ? e.city : `${e.city} · локация: ${PENDING.toLowerCase()}`}
           </span>
-          <span>
-            {e.womenAgeMin === null && e.menAgeMin === null
-              ? `Възраст: ${PENDING.toLowerCase()}`
-              : `Възраст: жени ${ageRange(e.womenAgeMin, e.womenAgeMax)} · мъже ${ageRange(e.menAgeMin, e.menAgeMax)}`}
-          </span>
+          {!(past && noAges) && (
+            <span>
+              {noAges
+                ? `Възраст: ${PENDING.toLowerCase()}`
+                : `Възраст: жени ${ageRange(e.womenAgeMin, e.womenAgeMax, "—")} · мъже ${ageRange(e.menAgeMin, e.menAgeMax, "—")}`}
+            </span>
+          )}
         </div>
       </div>
       <div className="flex items-center gap-6">
-        <Capacity label="Жени" value={e.women} capacity={e.womenCapacity} />
-        <Capacity label="Мъже" value={e.men} capacity={e.menCapacity} />
+        {past && noCapacity ? (
+          <span className="hidden md:block" aria-hidden />
+        ) : (
+          <>
+            <Capacity label="Жени" value={e.women} capacity={e.womenCapacity} />
+            <Capacity label="Мъже" value={e.men} capacity={e.menCapacity} />
+          </>
+        )}
       </div>
       <div className="flex flex-col items-start gap-1.5 md:items-end">
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
         <StatusPill tone={e.matchingEnabled ? "wine" : "neutral"}>
           {e.matchingEnabled ? `Matching · ${matchingLabel[e.matching].label}` : "Без matching"}
         </StatusPill>
-        <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {automationShort[e.communication]}</StatusPill>
+        <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
       </div>
     </Link>
   );
@@ -166,9 +171,9 @@ function Capacity({ label, value, capacity }: { label: string; value: number | n
       {value === null && capacity === null ? (
         <div className="max-w-[90px] text-[11px] leading-tight text-muted-foreground">{PENDING}</div>
       ) : (
-        <div className="font-display text-3xl tabular-nums text-plum">
+        <div className="num text-2xl text-plum">
           {value ?? "—"}
-          <span className="text-lg text-muted-foreground"> / {capacity ?? "—"}</span>
+          <span className="text-base text-muted-foreground"> / {capacity ?? "—"}</span>
         </div>
       )}
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>

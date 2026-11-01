@@ -1,5 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, ClipboardList, MailCheck, CalendarClock, Hand, MessageSquareHeart, MapPin, Clock } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardList,
+  MailCheck,
+  CalendarClock,
+  Hand,
+  MessageSquareHeart,
+  MapPin,
+  Clock,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
 
 import heroRooftop from "@/assets/hero-rooftop.jpg";
 import { SectionTitle } from "@/components/portal/AppShell";
@@ -9,15 +21,19 @@ import { MatchingSummaryCard } from "@/components/portal/MatchingOverview";
 import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
 import {
+  FOLLOW_UP_SEND_AT,
   PENDING,
+  REMINDER_SEND_AT,
   activity,
   communicationLabel,
+  comms,
   currentEvent,
   deriveEventStatus,
   eventStats,
   eventStatusLabel,
   matchingLabel,
 } from "@/lib/mock-data";
+import { useMatchSend } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -35,6 +51,7 @@ export const Route = createFileRoute("/")({
 function Dashboard() {
   const e = currentEvent;
   const status = eventStatusLabel[deriveEventStatus(e)];
+  const matchSend = useMatchSend();
   return (
     <div className="mx-auto max-w-[1320px] space-y-6">
       {/* Hero */}
@@ -66,7 +83,7 @@ function Dashboard() {
           <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div className="flex min-w-0 flex-wrap gap-2">
               <StatusPill tone="onDark">{status.label}</StatusPill>
-              <StatusPill tone="onDark">{communicationLabel[e.communication].label}</StatusPill>
+              <StatusPill tone="onDark">Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
               <StatusPill tone="onDark">
                 {e.matchingEnabled ? `Matching — ${matchingLabel[e.matching].label.toLowerCase()}` : "Без matching"}
               </StatusPill>
@@ -87,23 +104,16 @@ function Dashboard() {
         </div>
       </section>
 
-      {/* KPIs */}
-      <section className="grid grid-cols-1 gap-3 min-[300px]:grid-cols-2 md:grid-cols-5 [&>*]:min-w-0 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
+      {/* KPIs — what do we have? (readiness below answers "are we ready?") */}
+      <section className="grid grid-cols-1 gap-3 min-[300px]:grid-cols-2 md:grid-cols-4 [&>*]:min-w-0">
         <Kpi icon={ClipboardList} label="Регистрации" value={eventStats.registrations} />
         <Kpi icon={CheckCircle2} label="Валидни профила" value={eventStats.valid} tone="success" />
         <Kpi icon={AlertCircle} label="За преглед" value={eventStats.needsReview} tone="warning" link />
-        <Kpi
-          label="Жени"
-          value={`${e.women ?? "—"} / ${e.womenCapacity ?? "—"}`}
-          tone="wine"
-          balance={e.women !== null && e.womenCapacity ? e.women / e.womenCapacity : 0}
-        />
-        <Kpi
-          label="Мъже"
-          value={`${e.men ?? "—"} / ${e.menCapacity ?? "—"}`}
-          tone="gold"
-          balance={e.men !== null && e.menCapacity ? e.men / e.menCapacity : 0}
-        />
+        {e.matchingEnabled ? (
+          <Kpi icon={Sparkles} label="Готови за matching" value={eventStats.matchReady} tone="wine" />
+        ) : (
+          <Kpi icon={UserCheck} label="Потвърдени" value={eventStats.confirmed} tone="wine" />
+        )}
       </section>
 
       <EventReadiness event={e} />
@@ -120,12 +130,18 @@ function Dashboard() {
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">Имейл потоците през n8n</p>
           <ul className="mt-4 divide-y divide-border">
-            <CommRow icon={MailCheck} label="Имейли за потвърждение" value={String(eventStats.confirmationsSent)} sub="изпратени" tone="success" />
-            <CommRow icon={CalendarClock} label="Напомняния" value={String(eventStats.remindersScheduled)} sub="насрочени за 02.11" tone="gold" />
+            <CommRow icon={MailCheck} label="Имейли за потвърждение" value={String(comms.confirmationSent)} sub={`изпратени · ${comms.confirmationFailed} неуспешни`} tone="success" />
+            <CommRow icon={CalendarClock} label="Напомняния" value={String(comms.reminderScheduled)} sub={`планирани · ${REMINDER_SEND_AT}`} tone="gold" />
             {e.matchingEnabled && (
-              <CommRow icon={Hand} label="Match имейли" value={String(eventStats.matchEmailsSent)} sub="изпратени · чака одобрение" tone="wine" />
+              <CommRow
+                icon={Hand}
+                label="Match имейли"
+                value={String(matchSend ? matchSend.sent : comms.matchEmailSent)}
+                sub={matchSend ? `изпратени · ${matchSend.skipped} чакат преглед` : `изпратени · ${comms.matchEmailReady} чакат одобрение`}
+                tone="wine"
+              />
             )}
-            <CommRow icon={MessageSquareHeart} label="Последваща връзка" value="—" sub="насрочена за 06.11" tone="neutral" />
+            <CommRow icon={MessageSquareHeart} label="Последваща връзка" value={String(comms.thanksScheduled)} sub={`планирани · ${FOLLOW_UP_SEND_AT}`} tone="neutral" />
           </ul>
         </div>
 
@@ -140,7 +156,7 @@ function Dashboard() {
 
 
         <div className="panel p-5 md:col-span-2 xl:col-span-1">
-          <SectionTitle title="Активност" hint="Днес" />
+          <SectionTitle title="Активност" hint={currentEvent.name} />
           <ol className="relative space-y-3 before:absolute before:top-1 before:bottom-1 before:left-[43px] before:w-px before:bg-border">
             {activity.map((a, i) => (
               <li key={i} className="relative grid grid-cols-[36px_14px_1fr] items-start gap-2">
@@ -161,9 +177,7 @@ function Dashboard() {
         </div>
       </section>
 
-      <p className="pt-2 text-center font-display text-lg italic text-muted-foreground">
-        Истински срещи. Реални хора. Свързване на живо.
-      </p>
+      <p className="pt-2 text-center font-display text-lg italic text-muted-foreground">Срещни любовта на живо</p>
     </div>
   );
 }
@@ -173,14 +187,12 @@ function Kpi({
   label,
   value,
   tone = "neutral",
-  balance,
   link,
 }: {
   icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   label: string;
   value: number | string;
   tone?: "neutral" | "success" | "warning" | "wine" | "gold";
-  balance?: number;
   link?: boolean;
 }) {
   const color = {
@@ -196,14 +208,7 @@ function Kpi({
         <span className="min-w-0 text-xs font-medium text-muted-foreground">{label}</span>
         {Icon && <Icon className={cn("size-4 shrink-0", color)} strokeWidth={1.6} />}
       </div>
-      <div className={cn("mt-1 font-display text-[clamp(1.875rem,9vw,2.25rem)] whitespace-nowrap tabular-nums", tone === "neutral" ? "text-plum" : color)}>{value}</div>
-      {balance !== undefined ? (
-        <div className="mt-2 flex h-1 overflow-hidden rounded-full bg-muted">
-          <div className={cn("h-full", tone === "wine" ? "bg-wine" : "bg-gold")} style={{ width: `${balance * 100}%` }} />
-        </div>
-      ) : (
-        <div className="mt-2 h-1" />
-      )}
+      <div className={cn("num mt-1 text-[clamp(1.75rem,8vw,2rem)] whitespace-nowrap", tone === "neutral" ? "text-plum" : color)}>{value}</div>
     </div>
   );
   return link ? (
@@ -236,7 +241,7 @@ function CommRow({
         <div className="text-[13px] font-medium">{label}</div>
         <div className="text-[11px] text-muted-foreground">{sub}</div>
       </div>
-      <span className="font-display text-2xl tabular-nums text-plum">{value}</span>
+      <span className="num text-xl text-plum">{value}</span>
     </li>
   );
 }
