@@ -20,10 +20,10 @@ export function MatchingOverview() {
   ];
   return (
     <div className="panel overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-4 p-6">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
+        <div className="min-w-0">
           <div className="eyebrow text-gold">Събитие</div>
-          <h2 className="mt-1 font-display text-4xl text-plum">{currentEvent.name}</h2>
+          <h2 className="mt-1 font-display text-[clamp(1.875rem,8vw,2.25rem)] leading-tight text-plum">{currentEvent.name}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusPill tone="wine">{s.status}</StatusPill>
             <span className="text-xs text-muted-foreground">
@@ -31,9 +31,10 @@ export function MatchingOverview() {
             </span>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="grid w-full gap-2 min-[400px]:grid-cols-2 sm:flex sm:w-auto">
           <Button
             variant="outline"
+            className="h-11 sm:h-9"
             onClick={() =>
               toast("Стартирането е само в прототипа", {
                 description: "Реалният matching се изпълнява от отделната система.",
@@ -42,7 +43,7 @@ export function MatchingOverview() {
           >
             <Play /> Стартирай matching
           </Button>
-          <Button asChild>
+          <Button asChild className="h-11 sm:h-9">
             <Link to="/results">Виж резултатите</Link>
           </Button>
         </div>
@@ -50,9 +51,9 @@ export function MatchingOverview() {
 
       <div className="grid grid-cols-2 border-t border-border md:grid-cols-4">
         {cells.map((c, i) => (
-          <div key={c.label} className={`px-6 py-5 ${i > 0 ? "md:border-l" : ""} ${i % 2 ? "border-l" : ""} border-border`}>
+          <div key={c.label} className={`min-w-0 px-4 py-5 sm:px-6 ${i > 0 ? "md:border-l" : ""} ${i % 2 ? "border-l" : ""} border-border`}>
             <div className="text-xs text-muted-foreground">{c.label}</div>
-            <div className="mt-1 font-display text-4xl text-plum tabular-nums">{c.value}</div>
+            <div className="mt-1 font-display text-[clamp(1.875rem,8vw,2.25rem)] text-plum tabular-nums">{c.value}</div>
           </div>
         ))}
       </div>
@@ -93,7 +94,7 @@ export function MatchingSummaryCard() {
   const s = matchingSummary;
   return (
     <div className="panel flex h-full flex-col p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl text-plum">Matching</h2>
         <StatusPill tone="wine">{s.status}</StatusPill>
       </div>
@@ -139,9 +140,9 @@ export function MatchingReadiness() {
         <h2 className="font-display text-2xl text-plum">Готовност за matching</h2>
         <span className="text-xs text-muted-foreground">Одобрението от организатор е задължително</span>
       </div>
-      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4 xl:grid-cols-7">
+      <dl className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
         {rows.map((row) => (
-          <div key={row.label} className="bg-card px-4 py-3.5">
+          <div key={row.label} className="min-w-0 border-r border-b border-border bg-card px-4 py-3.5">
             <dt className="text-[11px] leading-tight text-muted-foreground">{row.label}</dt>
             <dd className={`mt-1 font-display text-2xl tabular-nums ${row.tone ?? "text-plum"}`}>{row.value}</dd>
           </div>

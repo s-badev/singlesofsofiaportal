@@ -28,21 +28,21 @@ export function EventReadiness({ event = currentEvent }: { event?: PortalEvent }
   const stages = event.matchingEnabled ? readinessStages : readinessStages.filter((r) => r.label !== "Matching");
 
   return (
-    <section className="panel overflow-hidden">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
-        <div className="flex items-baseline gap-3">
+    <section className="panel min-w-0 overflow-hidden">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-border px-5 py-4 sm:flex sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h2 className="font-display text-2xl text-plum">Готовност за събитието</h2>
           <span className="text-xs text-muted-foreground">Профили, баланс и етапи</span>
         </div>
-        <Link to="/participants" className="text-xs font-medium text-wine hover:underline">
+        <Link to="/participants" className="shrink-0 text-xs font-medium text-wine hover:underline">
           Участници →
         </Link>
       </div>
 
       <div className="grid lg:grid-cols-[1.4fr_1fr]">
-        <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 xl:grid-cols-5">
+        <dl className="-mr-px -mb-px grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
           {metrics.map((m) => (
-            <div key={m.label} className="bg-card px-5 py-4">
+            <div key={m.label} className="min-w-0 border-r border-b border-border bg-card px-4 py-4 sm:px-5">
               <dt className="text-[11px] leading-tight text-muted-foreground">{m.label}</dt>
               <dd className={cn("mt-1 font-display text-3xl tabular-nums", m.tone)}>{m.value}</dd>
             </div>
@@ -84,9 +84,9 @@ function BalanceRow({
 }) {
   return (
     <div>
-      <div className="flex items-baseline justify-between text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
         <span className="font-medium">{label}</span>
-        <span className="font-mono text-[13px] tabular-nums">
+        <span className="font-mono text-[12px] tabular-nums sm:text-[13px]">
           <span className="text-plum">{confirmed}</span>
           <span className="text-muted-foreground"> / {capacity ?? "—"} потвърдени</span>
           {registered !== null && <span className="text-muted-foreground"> · {registered} рег.</span>}

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CalendarDays,
   GitCompareArrows,
@@ -10,7 +10,7 @@ import {
   Workflow,
   Bell,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import logoAsset from "@/assets/singles-of-sofia-logo.png.asset.json";
 import { currentEvent } from "@/lib/mock-data";
@@ -95,9 +95,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex w-full min-w-0 max-w-full flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
-          <div className="flex h-14 items-center gap-4 px-5 lg:px-8">
+          <div className="flex h-14 items-center gap-4 px-4 sm:px-5 lg:px-8">
             <Link to="/" className="flex items-center lg:hidden" aria-label="Singles of Sofia — към таблото">
               <img src={logoAsset.url} alt="Singles of Sofia" width={626} height={387} className="h-9 w-auto" />
             </Link>
@@ -119,22 +119,39 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           </div>
-          <nav className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
-            {nav.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: "exact" in item ? item.exact : false }}
-                className="whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <MobileNav />
         </header>
-        <main className="flex-1 px-5 py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="min-w-0 max-w-full flex-1 px-4 py-6 sm:px-5 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
+  );
+}
+
+/** Phone/tablet navigation: scrolls inside its own strip, never the page. */
+function MobileNav() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const active = ref.current?.querySelector<HTMLElement>('[data-status="active"]');
+    active?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
+  return (
+    <nav
+      ref={ref}
+      aria-label="Основна навигация"
+      className="scrollbar-none flex max-w-full gap-1 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:hidden"
+    >
+      {nav.map((item) => (
+        <Link
+          key={item.to}
+          to={item.to}
+          activeOptions={{ exact: "exact" in item ? item.exact : false }}
+          className="flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-md px-3.5 text-[13px] font-medium text-muted-foreground data-[status=active]:bg-primary data-[status=active]:text-primary-foreground"
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -151,9 +168,9 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 animate-rise">
-      <div>
+      <div className="min-w-0">
         {eyebrow && <div className="eyebrow text-gold">{eyebrow}</div>}
-        <h1 className="mt-1 font-display text-4xl leading-tight text-plum">{title}</h1>
+        <h1 className="mt-1 font-display text-[clamp(2rem,8vw,2.25rem)] leading-tight text-plum [overflow-wrap:anywhere]">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

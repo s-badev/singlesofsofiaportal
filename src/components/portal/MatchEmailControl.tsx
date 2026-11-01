@@ -24,8 +24,8 @@ export function MatchEmailControl() {
 
   return (
     <div className="panel overflow-hidden">
-      <div className="grid gap-0 md:grid-cols-[1fr_auto]">
-        <div className="p-5">
+      <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0 p-5">
           <div className="flex items-center gap-2">
             <Hand className="size-4 text-wine" strokeWidth={1.6} />
             <span className="eyebrow text-wine">Само с ръчно одобрение</span>
@@ -65,10 +65,10 @@ export function MatchEmailControl() {
           </div>
         </div>
         <div className="flex flex-col justify-center gap-2 border-t border-border bg-muted/40 p-5 md:border-t-0 md:border-l">
-          <Button asChild>
+          <Button asChild className="h-11 md:h-9">
             <Link to="/results">Преглед на двойките</Link>
           </Button>
-          <Button variant="outline" onClick={() => setConfirm(true)}>
+          <Button variant="outline" className="h-11 md:h-9" onClick={() => setConfirm(true)}>
             <Send /> Изпрати match имейли
           </Button>
         </div>

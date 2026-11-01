@@ -92,11 +92,11 @@ function EventDetail() {
         <ArrowLeft className="size-3.5" /> Всички събития
       </Link>
 
-      <div className="mb-6 grid gap-5 md:grid-cols-[220px_1fr] animate-rise">
+      <div className="mb-6 grid gap-5 md:grid-cols-[220px_minmax(0,1fr)] animate-rise">
         <img src={e.image} alt="" width={944} height={704} className="aspect-[4/3] w-full rounded-lg object-cover shadow-soft" />
-        <div className="flex flex-col justify-center">
+        <div className="flex min-w-0 flex-col justify-center">
           <div className="font-mono text-[11px] text-gold">{e.id}</div>
-          <h1 className="font-display text-5xl leading-none text-plum">{e.name}</h1>
+          <h1 className="font-display text-[clamp(2.25rem,9vw,3rem)] leading-[0.95] text-plum [overflow-wrap:anywhere]">{e.name}</h1>
           <div className="mt-2 text-sm text-muted-foreground">
             {e.dateLabel} · {e.time ?? `час: ${PENDING.toLowerCase()}`} · {e.venue ?? `локация: ${PENDING.toLowerCase()}`}
           </div>
@@ -116,7 +116,7 @@ function EventDetail() {
             <TabsTrigger
               key={v}
               value={v}
-              className="-mb-px rounded-none border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground shadow-none data-[state=active]:border-wine data-[state=active]:bg-transparent data-[state=active]:text-wine data-[state=active]:shadow-none"
+              className="-mb-px min-h-11 rounded-none border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground shadow-none data-[state=active]:border-wine data-[state=active]:bg-transparent data-[state=active]:text-wine data-[state=active]:shadow-none"
             >
               {l}
             </TabsTrigger>
@@ -124,7 +124,7 @@ function EventDetail() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-5">
-          <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
             <div className="panel">
               <div className="border-b border-border px-5 py-4">
                 <h2 className="font-display text-2xl text-plum">Информация за събитието</h2>

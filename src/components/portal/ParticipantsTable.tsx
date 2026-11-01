@@ -87,7 +87,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Име или ID…"
-            className="h-8 pl-9 text-sm"
+            className="h-10 pl-9 text-sm md:h-8"
             aria-label="Търсене на участник"
           />
         </div>
@@ -101,7 +101,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
                 onClick={() => toggle(f.key)}
                 aria-pressed={on}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  "min-h-9 rounded-full border px-3 py-1 text-xs font-medium transition-colors md:min-h-0",
                   on
                     ? "border-wine bg-wine text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:border-wine/40 hover:text-wine",
@@ -117,7 +117,56 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Phones: one card per participant */}
+      <ul className="divide-y divide-border md:hidden">
+        {shown.map((p) => {
+          const d = decisions[p.id];
+          const r = d === "approved" ? reg.valid : d === "excluded" ? reg.withdrawn : reg[p.registration];
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => setOpen(p)}
+                className={cn(
+                  "flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40",
+                  p.registration === "needs_review" && !d && "bg-warning-soft/40",
+                )}
+              >
+                <div
+                  className={cn(
+                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                    p.gender === "F" ? "bg-wine-soft text-wine" : "bg-gold-soft text-plum",
+                  )}
+                >
+                  {p.name
+                    .split(" ")
+                    .map((x) => x[0])
+                    .join("")}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-medium text-foreground">{p.name}</span>
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{p.id}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {p.gender === "F" ? "Жена" : "Мъж"} · {p.age} г. · въпросник{" "}
+                    {p.questionnaire === "complete" ? "попълнен" : <span className="text-warning">непълен</span>}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <Cell tone={r.tone}>{d === "excluded" ? "Изключен" : r.label}</Cell>
+                    {p.matching === "ready" && <Cell tone="wine">Matching: готов</Cell>}
+                    {p.matching === "review" && <Cell tone="warning">Matching: преглед</Cell>}
+                    {p.matchEmail === "pending" && <Cell tone="neutral">Имейл чака одобрение</Cell>}
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Tablet & desktop: full table, scrolls inside its own container */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[1080px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-border bg-muted/50 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
