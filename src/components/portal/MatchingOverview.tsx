@@ -94,7 +94,7 @@ export function MatchingSummaryCard() {
   const s = matchingSummary;
   return (
     <div className="panel flex h-full flex-col p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl text-plum">Matching</h2>
         <StatusPill tone="wine">{s.status}</StatusPill>
       </div>

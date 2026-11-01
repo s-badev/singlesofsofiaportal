@@ -106,7 +106,7 @@ export function EventTimeline({ event = currentEvent }: { event?: PortalEvent })
               <div className="mt-3 font-mono text-[10px] tracking-widest text-gold">{step.n}</div>
               <div className="mt-0.5 font-display text-xl leading-tight text-plum">{step.title}</div>
               <div className="mt-2 max-w-full">
-                <StatusPill tone={stateTone[step.state]} className="max-w-full whitespace-normal text-center">
+                <StatusPill tone={stateTone[step.state]} className="max-w-full justify-center rounded-lg px-2 py-0.5 text-center leading-4 whitespace-normal">
                   {step.status}
                 </StatusPill>
               </div>

@@ -112,9 +112,9 @@ function Dashboard() {
 
       <EventTimeline event={e} />
 
-      <section className="grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr] [&>*]:min-w-0">
+      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1fr] [&>*]:min-w-0">
         <div className="panel p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="font-display text-2xl text-plum">Комуникация</h2>
             <Link to="/automations" className="text-xs font-medium text-wine hover:underline">
               Автоматизации →
@@ -141,7 +141,7 @@ function Dashboard() {
         )}
 
 
-        <div className="panel p-5">
+        <div className="panel p-5 md:col-span-2 xl:col-span-1">
           <SectionTitle title="Активност" hint="Днес" />
           <ol className="relative space-y-3 before:absolute before:top-1 before:bottom-1 before:left-[43px] before:w-px before:bg-border">
             {activity.map((a, i) => (
