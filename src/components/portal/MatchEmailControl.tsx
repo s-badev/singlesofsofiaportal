@@ -14,7 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { eventStats } from "@/lib/mock-data";
+import { eventStats, matchingReadiness } from "@/lib/mock-data";
 
 export function MatchEmailControl() {
   const [confirm, setConfirm] = useState(false);
@@ -33,7 +33,31 @@ export function MatchEmailControl() {
           <h2 className="mt-2 font-display text-3xl text-plum">Match имейли</h2>
           <p className="mt-1 max-w-lg text-sm text-muted-foreground">
             Имейлите с резултати никога не тръгват автоматично. Прегледайте двойките и изпратете, когато сте готови.
+            Името и контактът на най-доброто съвпадение се показват на участника само след одобрение.
           </p>
+          <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+            {[
+              { label: "Matching завършен", state: "done" },
+              { label: "Преглед от организатор", state: "current" },
+              { label: `Одобрени двойки · ${matchingReadiness.emailsApproved}`, state: "todo" },
+              { label: "Изпращане на match имейли", state: "todo" },
+            ].map((step, i) => (
+              <li key={step.label} className="inline-flex items-center gap-2">
+                {i > 0 && <span className="text-muted-foreground/50">→</span>}
+                <span
+                  className={
+                    step.state === "done"
+                      ? "rounded-full bg-success-soft px-2.5 py-0.5 font-medium text-success"
+                      : step.state === "current"
+                        ? "rounded-full bg-wine-soft px-2.5 py-0.5 font-semibold text-wine"
+                        : "rounded-full bg-neutral-soft px-2.5 py-0.5 text-muted-foreground"
+                  }
+                >
+                  {step.label}
+                </span>
+              </li>
+            ))}
+          </ol>
           <div className="mt-4 flex flex-wrap gap-6">
             <Stat label="Участници" value={total} />
             <Stat label="Готови" value={ready} accent />
