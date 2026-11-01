@@ -366,18 +366,42 @@ export function getParticipant(id: string) {
   return participants.find((p) => p.id === id);
 }
 
+const valid = participants.filter((p) => p.registration === "valid");
+
 export const eventStats = {
   registrations: participants.length,
-  valid: participants.filter((p) => p.registration === "valid").length,
+  valid: valid.length,
   needsReview: participants.filter((p) => p.registration === "needs_review").length,
   women: participants.filter((p) => p.gender === "F").length,
   men: participants.filter((p) => p.gender === "M").length,
+  validWomen: valid.filter((p) => p.gender === "F").length,
+  validMen: valid.filter((p) => p.gender === "M").length,
   confirmationsSent: participants.filter((p) => p.confirmation === "sent").length,
   remindersScheduled: participants.filter((p) => p.reminder !== "none").length,
   matchEmailsSent: participants.filter((p) => p.matchEmail === "sent").length,
   matchReady: participants.filter((p) => p.matching === "ready").length,
   matchReview: participants.filter((p) => p.matching === "review").length,
+  /** Valid profiles that still lack information required before matching. */
+  missingRequired: valid.filter((p) => p.matching !== "ready").length,
+  questionnairesComplete: participants.filter((p) => p.questionnaire === "complete").length,
 };
+
+/** Matching readiness for the current event (projection only — no calculations here). */
+export const matchingReadiness = {
+  questionnairesComplete: eventStats.questionnairesComplete,
+  eligible: eventStats.valid,
+  ready: eventStats.matchReady,
+  matchingCompleted: true,
+  matchesForReview: eventStats.matchReview,
+  emailsApproved: 0,
+  emailsSent: eventStats.matchEmailsSent,
+};
+
+/** Places still open per gender, based on registrations vs capacity. */
+export function placesLeft(e: Pick<PortalEvent, "women" | "men" | "womenCapacity" | "menCapacity">) {
+  const left = (n: number | null, cap: number | null) => (n !== null && cap !== null ? Math.max(0, cap - n) : null);
+  return { women: left(e.women, e.womenCapacity), men: left(e.men, e.menCapacity) };
+}
 
 /* ------------------------------------------------------------------ */
 /* Workflow timeline                                                    */
@@ -385,13 +409,51 @@ export const eventStats = {
 
 export type StepState = "done" | "scheduled" | "ready" | "manual" | "waiting";
 
-export const workflow: { n: string; title: string; status: string; state: StepState; detail: string }[] = [
+export interface WorkflowStep {
+  n: string;
+  title: string;
+  status: string;
+  state: StepState;
+  detail: string;
+}
+
+/** Detailed prototype state for the current event (matching enabled). */
+const currentWorkflow: WorkflowStep[] = [
   { n: "01", title: "Регистрация", status: "Завършена", state: "done", detail: "100 регистрации чрез Tally" },
   { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: "96 валидни · 4 за преглед" },
-  { n: "03", title: "Напомняне", status: "Насрочено", state: "scheduled", detail: "05.10 · 3 дни преди събитието" },
+  { n: "03", title: "Напомняне", status: "Насрочено", state: "scheduled", detail: "02.11 · 3 дни преди събитието" },
   { n: "04", title: "Matching", status: "Готово за преглед", state: "ready", detail: "2 218 оценени двойки" },
   { n: "05", title: "Match имейли", status: "Нужно е ръчно одобрение", state: "manual", detail: "Изпращат се само от организатор" },
-  { n: "06", title: "Последваща връзка", status: "Насрочена", state: "scheduled", detail: "09.10 · благодарност и обратна връзка" },
+  { n: "06", title: "Последваща връзка", status: "Насрочена", state: "scheduled", detail: "06.11 · благодарност и обратна връзка" },
+];
+
+/** Steps depend on the format: matching events get Matching + Match emails, others get the Event itself. */
+export function workflowTitles(matchingEnabled: boolean) {
+  return matchingEnabled
+    ? ["Регистрация", "Валидиране", "Напомняне", "Matching", "Match имейли", "Последваща връзка"]
+    : ["Регистрация", "Валидиране", "Напомняне", "Събитие", "Последваща връзка"];
+}
+
+export function getWorkflow(e: PortalEvent, today: string = PROTOTYPE_TODAY): WorkflowStep[] {
+  if (e.id === currentEvent.id && e.matchingEnabled) return currentWorkflow;
+  const past = e.date < today;
+  return workflowTitles(e.matchingEnabled).map((title, i) => ({
+    n: String(i + 1).padStart(2, "0"),
+    title,
+    status: past ? "Завършено" : "Очаква",
+    state: past ? "done" : "waiting",
+    detail: title === "Събитие" ? e.dateLabel : "",
+  }));
+}
+
+/** Compact readiness stages for the dashboard (current event). */
+export const readinessStages: { label: string; state: StepState; note: string }[] = [
+  { label: "Регистрация", state: "done", note: "100 регистрации" },
+  { label: "Валидиране", state: "manual", note: "4 за преглед" },
+  { label: "Комуникация", state: "done", note: "96 потвърждения" },
+  { label: "Matching", state: "ready", note: "4 двойки за преглед" },
+  { label: "Събитие", state: "scheduled", note: formatDateShort(currentEvent.date) },
+  { label: "Последваща връзка", state: "scheduled", note: "06.11" },
 ];
 
 /* ------------------------------------------------------------------ */
