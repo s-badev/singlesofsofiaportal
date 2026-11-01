@@ -147,7 +147,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
                     <div className="flex items-center gap-2.5">
                       <div
                         className={cn(
-                          "flex size-7 items-center justify-center rounded-full text-[10px] font-bold",
+                          "flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
                           p.gender === "F" ? "bg-wine-soft text-wine" : "bg-gold-soft text-plum",
                         )}
                       >
@@ -156,7 +156,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
                           .map((x) => x[0])
                           .join("")}
                       </div>
-                      <span className="font-medium text-foreground">{p.name}</span>
+                      <span className="whitespace-nowrap font-medium text-foreground">{p.name}</span>
                     </div>
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{p.id}</td>

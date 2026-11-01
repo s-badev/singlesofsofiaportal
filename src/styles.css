@@ -163,12 +163,14 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-feature-settings: "ss01", "cv11";
+    /* Neutral Cyrillic forms for UI text; serif display keeps Bulgarian forms. */
+    font-feature-settings: "locl" 0;
   }
 }
 
 @utility font-display {
   font-family: var(--font-serif);
+  font-feature-settings: "locl" 1;
   font-weight: 500;
   letter-spacing: -0.01em;
 }

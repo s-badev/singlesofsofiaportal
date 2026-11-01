@@ -164,11 +164,14 @@ export function ResultsView({ initialId = "P017" }: { initialId?: string }) {
 
 export function DimensionList({ dims }: { dims: Dimension[] }) {
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-3.5">
       {dims.map((d) => (
-        <li key={d.key} className="grid grid-cols-[minmax(130px,1fr)_minmax(80px,2fr)_auto] items-center gap-4">
-          <span className="text-sm text-foreground">{d.label}</span>
-          <div className="flex gap-1">
+        <li key={d.key}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm text-foreground">{d.label}</span>
+            <span className="text-right text-xs font-medium text-muted-foreground">{d.summary}</span>
+          </div>
+          <div className="mt-1.5 flex gap-1">
             {[0, 1, 2, 3, 4].map((i) => (
               <span
                 key={i}
@@ -176,7 +179,6 @@ export function DimensionList({ dims }: { dims: Dimension[] }) {
               />
             ))}
           </div>
-          <span className="w-36 text-right text-xs font-medium text-muted-foreground">{d.summary}</span>
         </li>
       ))}
     </ul>

@@ -18,7 +18,7 @@ export function SystemFlow({ compact = false }: { compact?: boolean }) {
               )}
             >
               <div className={cn("text-[12px] font-semibold", manual ? "text-wine" : "text-plum")}>{s.label}</div>
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{s.sub}</div>
+              <div className="text-[10px] tracking-wide text-muted-foreground">{s.sub}</div>
             </div>
             {i < systemFlow.length - 1 && <ChevronRight className="mx-1 size-4 text-gold" strokeWidth={1.5} />}
           </div>
