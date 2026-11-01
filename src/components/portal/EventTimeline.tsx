@@ -1,6 +1,6 @@
 import { Check, Clock, Hand, Sparkles } from "lucide-react";
 
-import { workflow, type StepState } from "@/lib/mock-data";
+import { currentEvent, getWorkflow, type PortalEvent, type StepState } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -39,29 +39,40 @@ function StepIcon({ state }: { state: StepState }) {
   );
 }
 
-export function EventTimeline() {
+export function EventTimeline({ event = currentEvent }: { event?: PortalEvent }) {
+  const workflow = getWorkflow(event);
+  const n = workflow.length;
   const doneCount = workflow.filter((s) => s.state === "done").length;
-  const pct = ((doneCount - 0.5) / (workflow.length - 1)) * 100;
+  const pct = doneCount === n ? 100 : Math.max(0, ((doneCount - 0.5) / (n - 1)) * 100);
+  const half = `100% / ${n * 2}`;
 
   return (
     <div className="panel overflow-hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-6 py-4">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl text-plum">Пътят на събитието</h2>
-          <span className="text-xs text-muted-foreground">От регистрация до последваща връзка</span>
+          <span className="text-xs text-muted-foreground">
+            {event.matchingEnabled ? "С matching · от регистрация до последваща връзка" : "Без matching · от регистрация до последваща връзка"}
+          </span>
         </div>
         <span className="text-xs text-muted-foreground">
-          <span className="font-semibold text-wine">{doneCount}</span> от {workflow.length} етапа завършени
+          <span className="font-semibold text-wine">{doneCount}</span> от {n} етапа завършени
         </span>
       </div>
 
       <div className="overflow-x-auto">
-        <div className="relative grid min-w-[880px] grid-cols-6 px-6 pt-7 pb-6">
+        <div
+          className="relative grid min-w-[880px] px-6 pt-7 pb-6"
+          style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+        >
           {/* rail */}
-          <div className="absolute top-[46px] right-[calc(100%/12+12px)] left-[calc(100%/12+12px)] h-px bg-border" />
           <div
-            className="absolute top-[46px] left-[calc(100%/12+12px)] h-px bg-wine"
-            style={{ width: `calc((100% - 100%/6 - 24px) * ${pct / 100})` }}
+            className="absolute top-[46px] h-px bg-border"
+            style={{ left: `calc(${half} + 12px)`, right: `calc(${half} + 12px)` }}
+          />
+          <div
+            className="absolute top-[46px] h-px bg-wine"
+            style={{ left: `calc(${half} + 12px)`, width: `calc((100% - 100% / ${n} - 24px) * ${pct / 100})` }}
           />
           {workflow.map((step) => (
             <div key={step.n} className="flex flex-col items-center px-2 text-center">
@@ -71,7 +82,7 @@ export function EventTimeline() {
               <div className="mt-2">
                 <StatusPill tone={stateTone[step.state]}>{step.status}</StatusPill>
               </div>
-              <p className="mt-2 max-w-[150px] text-[11px] leading-snug text-muted-foreground">{step.detail}</p>
+              {step.detail && <p className="mt-2 max-w-[150px] text-[11px] leading-snug text-muted-foreground">{step.detail}</p>}
             </div>
           ))}
         </div>
