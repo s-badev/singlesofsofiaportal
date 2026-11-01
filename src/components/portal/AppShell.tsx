@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import {
   CalendarDays,
   GitCompareArrows,
-  Heart,
   LayoutDashboard,
   ListOrdered,
   Search,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import logoAsset from "@/assets/singles-of-sofia-logo.png.asset.json";
 import { currentEvent } from "@/lib/mock-data";
 
 const nav = [
@@ -27,14 +27,17 @@ const nav = [
 
 function Brand() {
   return (
-    <div className="px-5 pt-6 pb-5">
-      <div className="flex items-center gap-2">
-        <Heart className="size-3.5 fill-gold text-gold" strokeWidth={1.5} />
-        <span className="font-display text-[22px] leading-none text-sidebar-accent-foreground">
-          Singles of Sofia
-        </span>
-      </div>
-      <div className="eyebrow mt-2 text-sidebar-primary">Organizer Portal</div>
+    <div className="flex flex-col items-center px-5 pt-7 pb-5">
+      <Link to="/" aria-label="Singles of Sofia — към таблото">
+        <img
+          src={logoAsset.url}
+          alt="Singles of Sofia"
+          width={626}
+          height={387}
+          className="h-auto w-36"
+        />
+      </Link>
+      <div className="eyebrow mt-3 text-[10px] text-sidebar-foreground/55">Organizer Portal</div>
     </div>
   );
 }
@@ -95,10 +98,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
           <div className="flex h-14 items-center gap-4 px-5 lg:px-8">
-            <div className="flex items-center gap-2 lg:hidden">
-              <Heart className="size-3.5 fill-wine text-wine" strokeWidth={1.5} />
-              <span className="font-display text-lg">Singles of Sofia</span>
-            </div>
+            <Link to="/" className="flex items-center lg:hidden" aria-label="Singles of Sofia — към таблото">
+              <img src={logoAsset.url} alt="Singles of Sofia" width={626} height={387} className="h-9 w-auto" />
+            </Link>
             <div className="hidden max-w-sm flex-1 items-center gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground md:flex">
               <Search className="size-4" strokeWidth={1.6} />
               <span>Търсене на участник, събитие…</span>
