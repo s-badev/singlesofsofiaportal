@@ -69,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             params={{ eventId: currentEvent.id }}
             className="mt-2 block rounded-md border border-sidebar-border p-3 transition-colors hover:bg-sidebar-accent"
           >
-            <div className="font-display text-lg leading-tight text-sidebar-accent-foreground">
+            <div className="font-display text-[17px] leading-tight text-balance text-sidebar-accent-foreground">
               {currentEvent.name}
             </div>
             <div className="mt-1 text-[11px] text-sidebar-foreground/60">
@@ -81,11 +81,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mt-auto px-5 pb-6">
           <div className="mb-4 hairline opacity-30" />
           <p className="font-display text-[15px] italic leading-snug text-sidebar-foreground/70">
-            Real People. Real Connections.
+            Срещни любовта на живо
           </p>
           <div className="mt-4 flex items-center gap-2.5">
-            <div className="flex size-7 items-center justify-center rounded-full bg-sidebar-primary text-[11px] font-bold text-sidebar-primary-foreground">
-              АБ
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ivory">
+              <img src="/favicon.png" alt="Singles of Sofia" width={64} height={64} className="size-[18px] object-contain" />
             </div>
             <div className="text-[12px] leading-tight">
               <div className="text-sidebar-accent-foreground">Анелия & Биляна</div>
