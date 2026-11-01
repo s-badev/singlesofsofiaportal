@@ -28,14 +28,14 @@ const nav = [
 function Brand() {
   return (
     <div className="flex flex-col items-center px-5 pt-7 pb-5">
-      {/* Official red logo sits on a light brand surface so it keeps its contrast on the dark sidebar. */}
-      <Link to="/" aria-label="Singles of Sofia — към таблото" className="block rounded-lg bg-ivory px-5 py-3 shadow-soft">
+      {/* Official transparent logo sits directly on the dark sidebar — no light card behind it. */}
+      <Link to="/" aria-label="Singles of Sofia — към таблото" className="block">
         <img
           src={logoAsset.url}
           alt="Singles of Sofia"
           width={626}
           height={387}
-          className="h-auto w-32"
+          className="h-auto w-36 [filter:drop-shadow(0_0_10px_oklch(1_0_0/0.10))]"
         />
       </Link>
       <div className="eyebrow mt-3 text-[10px] text-sidebar-foreground/55">Organizer Portal</div>
@@ -85,8 +85,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             Срещни любовта на живо
           </p>
           <div className="mt-4 flex items-center gap-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ivory">
-              <img src="/favicon.png" alt="Singles of Sofia" width={64} height={64} className="size-[18px] object-contain" />
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-accent">
+              <img src="/favicon.png" alt="Singles of Sofia" width={64} height={64} className="size-5 object-contain" />
             </div>
             <div className="text-[12px] leading-tight">
               <div className="text-sidebar-accent-foreground">Анелия & Биляна</div>
