@@ -10,7 +10,17 @@ import { ResultsView } from "@/components/portal/ResultsView";
 import { StatusPill } from "@/components/portal/StatusPill";
 import { SystemFlow } from "@/components/portal/SystemFlow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { communicationLabel, currentEvent, getEvent, matchingLabel, registrationLabel } from "@/lib/mock-data";
+import {
+  PENDING,
+  ageRange,
+  communicationLabel,
+  currentEvent,
+  dateOrPending,
+  deriveEventStatus,
+  eventStatusLabel,
+  getEvent,
+  matchingLabel,
+} from "@/lib/mock-data";
 
 export const Route = createFileRoute("/events/$eventId")({
   loader: ({ params }) => {
@@ -22,7 +32,7 @@ export const Route = createFileRoute("/events/$eventId")({
     const name = loaderData?.event.name ?? "Събитие";
     const title = `${name} — Singles of Sofia Organizer Portal`;
     const description = loaderData
-      ? `${loaderData.event.dateLabel} · ${loaderData.event.venue}. Участници, автоматизации, matching и резултати.`
+      ? `${loaderData.event.dateLabel} · ${loaderData.event.city}. Участници, автоматизации${loaderData.event.matchingEnabled ? ", matching и резултати" : ""}.`
       : "Детайли за събитие.";
     return {
       meta: [
@@ -39,22 +49,41 @@ export const Route = createFileRoute("/events/$eventId")({
 function EventDetail() {
   const { event: e } = Route.useLoaderData();
   const isCurrent = e.id === currentEvent.id;
+  const status = eventStatusLabel[deriveEventStatus(e)];
 
   const info: [string, string, boolean?][] = [
     ["Event ID", e.id, true],
     ["Име на събитието", e.name],
     ["Дата", e.dateLabel],
-    ["Час", e.time],
-    ["Локация", `${e.venue}, ${e.city}`],
-    ["Tally форма", e.tallyForm, true],
-    ["Google Sheet", e.googleSheet],
-    ["Краен срок за регистрация", e.deadline],
-    ["Възраст — жени", e.womenAge],
-    ["Възраст — мъже", e.menAge],
-    ["Top N съвпадения", String(e.topN)],
-    ["Matching", matchingLabel[e.matching].label],
+    ["Час", e.time ?? PENDING],
+    ["Локация", e.venue ?? PENDING],
+    ["Град", e.city],
+    ["Статус на регистрацията", status.label],
+    ["Matching", e.matchingEnabled ? "Включен" : "Изключен"],
+    ["Възраст — жени", ageRange(e.womenAgeMin, e.womenAgeMax)],
+    ["Възраст — мъже", ageRange(e.menAgeMin, e.menAgeMax)],
+    ["Капацитет — жени", e.womenCapacity !== null ? String(e.womenCapacity) : PENDING],
+    ["Капацитет — мъже", e.menCapacity !== null ? String(e.menCapacity) : PENDING],
+    ["Tally форма", e.tallyForm ?? PENDING, !!e.tallyForm],
+    ["Google Sheet", e.googleSheet ?? PENDING],
+    ["Краен срок за регистрация", dateOrPending(e.registrationDeadline)],
+    ["Краен срок за въпросника", e.matchingEnabled ? dateOrPending(e.questionnaireDeadline) : "—"],
+    ["Напомняне", e.reminderTiming ?? PENDING],
+    ["Последваща връзка", e.followUpTiming ?? PENDING],
     ["Автоматизации", communicationLabel[e.communication].label],
   ];
+
+  const tabs = [
+    ["overview", "Преглед"],
+    ["participants", "Участници"],
+    ["automations", "Автоматизации"],
+    ...(e.matchingEnabled
+      ? ([
+          ["matching", "Matching"],
+          ["results", "Резултати"],
+        ] as const)
+      : []),
+  ] as const;
 
   return (
     <div className="mx-auto max-w-[1320px]">
@@ -68,27 +97,21 @@ function EventDetail() {
           <div className="font-mono text-[11px] text-gold">{e.id}</div>
           <h1 className="font-display text-5xl leading-none text-plum">{e.name}</h1>
           <div className="mt-2 text-sm text-muted-foreground">
-            {e.dateLabel} · {e.time} · {e.venue}
+            {e.dateLabel} · {e.time ?? `час: ${PENDING.toLowerCase()}`} · {e.venue ?? `локация: ${PENDING.toLowerCase()}`}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <StatusPill tone={registrationLabel[e.registration].tone}>{registrationLabel[e.registration].label}</StatusPill>
+            <StatusPill tone={status.tone}>{status.label}</StatusPill>
             <StatusPill tone={communicationLabel[e.communication].tone}>{communicationLabel[e.communication].label}</StatusPill>
-            <StatusPill tone={matchingLabel[e.matching].tone}>{matchingLabel[e.matching].label}</StatusPill>
+            <StatusPill tone={e.matchingEnabled ? matchingLabel[e.matching].tone : "neutral"}>
+              {e.matchingEnabled ? matchingLabel[e.matching].label : "Без matching"}
+            </StatusPill>
           </div>
         </div>
       </div>
 
       <Tabs defaultValue="overview">
         <TabsList className="mb-5 h-auto flex-wrap justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
-          {(
-            [
-            ["overview", "Преглед"],
-            ["participants", "Участници"],
-            ["automations", "Автоматизации"],
-            ["matching", "Matching"],
-            ["results", "Резултати"],
-            ] as const
-          ).map(([v, l]) => (
+          {tabs.map(([v, l]) => (
             <TabsTrigger
               key={v}
               value={v}
