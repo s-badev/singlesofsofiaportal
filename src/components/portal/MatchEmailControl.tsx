@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { comms, eventStats } from "@/lib/mock-data";
-import { confirmMatchSend, useMatchSend } from "@/lib/prototype-state";
+import { confirmMatchSend, useMatchSend, useMatchingRun } from "@/lib/prototype-state";
 
 export function MatchEmailControl() {
   const [confirm, setConfirm] = useState(false);
@@ -24,10 +24,11 @@ export function MatchEmailControl() {
   const review = comms.matchEmailHeld;
   const total = eventStats.valid;
   const sent = !!result;
+  const run = useMatchingRun();
 
   const steps = [
-    { label: "Matching завършен", state: "done" },
-    { label: "Преглед от организатор", state: sent ? "done" : "current" },
+    { label: run ? "Matching завършен" : "Matching не е стартиран", state: run ? "done" : "current" },
+    { label: "Преглед от организатор", state: sent ? "done" : run ? "current" : "todo" },
     { label: `Готови за изпращане · ${ready}`, state: sent ? "done" : "todo" },
     { label: sent ? "Изпратено" : "Изпращане на match имейли", state: sent ? "done" : "todo" },
   ];
@@ -79,9 +80,9 @@ export function MatchEmailControl() {
         </div>
         <div className="flex flex-col justify-center gap-2 border-t border-border bg-muted/40 p-5 md:border-t-0 md:border-l">
           <Button asChild className="h-11 md:h-9">
-            <Link to="/results">Преглед на двойките</Link>
+            {run ? <Link to="/results">Преглед на двойките</Link> : <Link to="/matching">Към matching</Link>}
           </Button>
-          <Button variant="outline" className="h-11 md:h-9" onClick={() => setConfirm(true)}>
+          <Button variant="outline" className="h-11 md:h-9" disabled={!run} onClick={() => setConfirm(true)}>
             <Send /> {sent ? "Изпрати отново" : "Изпрати match имейли"}
           </Button>
         </div>

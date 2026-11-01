@@ -122,6 +122,12 @@ export function MatchingOverview() {
 
 export function MatchingAudit() {
   const [open, setOpen] = useState(false);
+  const run = useMatchingRun();
+  const rows = [
+    ...matchingAudit.slice(0, 2),
+    { label: "Run ID", value: run ? "claude_prototype_run" : "— (не е стартиран)" },
+    ...matchingAudit.slice(2),
+  ];
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-dashed border-border">
       <CollapsibleTrigger className="flex w-full items-center justify-between px-5 py-3 text-left">
@@ -133,7 +139,7 @@ export function MatchingAudit() {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <dl className="grid gap-x-6 gap-y-2 border-t border-dashed border-border px-5 py-4 sm:grid-cols-2">
-          {matchingAudit.map((a) => (
+          {rows.map((a) => (
             <div key={a.label} className="flex justify-between gap-3 text-xs">
               <dt className="shrink-0 text-muted-foreground">{a.label}</dt>
               <dd className="min-w-0 truncate text-right font-mono text-foreground">{a.value}</dd>
