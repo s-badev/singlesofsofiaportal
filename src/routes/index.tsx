@@ -1,24 +1,207 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AlertCircle, CheckCircle2, ClipboardList, MailCheck, CalendarClock, Hand, MessageSquareHeart, MapPin, Clock } from "lucide-react";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import heroRooftop from "@/assets/hero-rooftop.jpg";
+import { SectionTitle } from "@/components/portal/AppShell";
+import { EventTimeline } from "@/components/portal/EventTimeline";
+import { MatchingSummaryCard } from "@/components/portal/MatchingOverview";
+import { StatusPill } from "@/components/portal/StatusPill";
+import { Button } from "@/components/ui/button";
+import { activity, currentEvent, eventStats } from "@/lib/mock-data";
+import { cn } from "@/lib/utils";
+
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Табло — Singles of Sofia Organizer Portal" },
+      { name: "description", content: "Преглед на текущото събитие: регистрации, комуникация, matching и следващи стъпки." },
+      { property: "og:title", content: "Табло — Singles of Sofia Organizer Portal" },
+      { property: "og:description", content: "Преглед на текущото събитие: регистрации, комуникация, matching и следващи стъпки." },
+    ],
+  }),
+  component: Dashboard,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Dashboard() {
+  const e = currentEvent;
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="mx-auto max-w-[1320px] space-y-6">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-lg shadow-lift animate-rise">
+        <img
+          src={heroRooftop}
+          alt="Покривен бар в София вечер"
+          width={1792}
+          height={768}
+          className="absolute inset-0 h-full w-full object-cover object-[70%_50%]"
+        />
+        <div className="absolute inset-0 bg-hero-scrim" />
+        <div className="relative flex min-h-[270px] flex-col justify-between gap-6 p-7 text-plum-foreground md:p-9">
+          <div className="flex items-center gap-3">
+            <span className="eyebrow text-gold">Текущо събитие</span>
+            <span className="h-px w-10 bg-gold/60" />
+            <span className="font-mono text-[11px] opacity-70">{e.id}</span>
+          </div>
+          <div>
+            <h1 className="font-display text-5xl leading-none md:text-6xl">{e.name}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm opacity-90">
+              <span>08 октомври 2026</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="size-3.5 text-gold" /> {e.time}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="size-3.5 text-gold" /> {e.city}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap gap-2">
+              <StatusPill tone="onDark">Регистрацията е отворена</StatusPill>
+              <StatusPill tone="onDark">Комуникацията е активна</StatusPill>
+              <StatusPill tone="onDark">Matching — готово за преглед</StatusPill>
+            </div>
+            <div className="flex gap-2">
+              <Button asChild variant="onDark" size="sm">
+                <Link to="/events/$eventId" params={{ eventId: e.id }}>
+                  Детайли за събитието
+                </Link>
+              </Button>
+              <Button asChild variant="gold" size="sm">
+                <Link to="/results">Преглед на резултатите</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* KPIs */}
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Kpi icon={ClipboardList} label="Регистрации" value={eventStats.registrations} />
+        <Kpi icon={CheckCircle2} label="Валидни профила" value={eventStats.valid} tone="success" />
+        <Kpi icon={AlertCircle} label="За преглед" value={eventStats.needsReview} tone="warning" link />
+        <Kpi label="Жени" value={eventStats.women} tone="wine" balance={eventStats.women / eventStats.registrations} />
+        <Kpi label="Мъже" value={eventStats.men} tone="gold" balance={eventStats.men / eventStats.registrations} />
+      </section>
+
+      <EventTimeline />
+
+      <section className="grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr]">
+        <div className="panel p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl text-plum">Комуникация</h2>
+            <Link to="/automations" className="text-xs font-medium text-wine hover:underline">
+              Автоматизации →
+            </Link>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">Имейл потоците през n8n</p>
+          <ul className="mt-4 divide-y divide-border">
+            <CommRow icon={MailCheck} label="Имейли за потвърждение" value="96" sub="изпратени" tone="success" />
+            <CommRow icon={CalendarClock} label="Напомняния" value="80" sub="насрочени" tone="gold" />
+            <CommRow icon={Hand} label="Match имейли" value="0" sub="изпратени · чака одобрение" tone="wine" />
+            <CommRow icon={MessageSquareHeart} label="Благодарност" value="—" sub="насрочена за 09.10" tone="neutral" />
+          </ul>
+        </div>
+
+        <MatchingSummaryCard />
+
+        <div className="panel p-5">
+          <SectionTitle title="Активност" hint="Днес" />
+          <ol className="relative space-y-3 before:absolute before:top-1 before:bottom-1 before:left-[43px] before:w-px before:bg-border">
+            {activity.map((a, i) => (
+              <li key={i} className="relative grid grid-cols-[36px_14px_1fr] items-start gap-2">
+                <span className="pt-0.5 text-right font-mono text-[11px] text-muted-foreground">{a.time}</span>
+                <span
+                  className={cn(
+                    "relative z-10 mt-1.5 size-2 justify-self-center rounded-full ring-4 ring-card",
+                    a.tone === "success" ? "bg-success" : a.tone === "warning" ? "bg-warning" : a.tone === "gold" ? "bg-gold" : "bg-muted-foreground/40",
+                  )}
+                />
+                <div>
+                  <div className="text-[13px] leading-snug text-foreground">{a.text}</div>
+                  <div className="text-[11px] text-muted-foreground">{a.meta}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <p className="pt-2 text-center font-display text-lg italic text-muted-foreground">
+        Истински срещи. Реални хора. Свързване на живо.
+      </p>
     </div>
+  );
+}
+
+function Kpi({
+  icon: Icon,
+  label,
+  value,
+  tone = "neutral",
+  balance,
+  link,
+}: {
+  icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  label: string;
+  value: number;
+  tone?: "neutral" | "success" | "warning" | "wine" | "gold";
+  balance?: number;
+  link?: boolean;
+}) {
+  const color = {
+    neutral: "text-plum",
+    success: "text-success",
+    warning: "text-warning",
+    wine: "text-wine",
+    gold: "text-gold",
+  }[tone];
+  const inner = (
+    <div className="panel h-full px-4 py-3.5 transition-colors hover:border-wine/30">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        {Icon && <Icon className={cn("size-4", color)} strokeWidth={1.6} />}
+      </div>
+      <div className={cn("mt-1 font-display text-4xl tabular-nums", tone === "neutral" ? "text-plum" : color)}>{value}</div>
+      {balance !== undefined ? (
+        <div className="mt-2 flex h-1 overflow-hidden rounded-full bg-muted">
+          <div className={cn("h-full", tone === "wine" ? "bg-wine" : "bg-gold")} style={{ width: `${balance * 100}%` }} />
+        </div>
+      ) : (
+        <div className="mt-2 h-1" />
+      )}
+    </div>
+  );
+  return link ? (
+    <Link to="/participants" className="block">
+      {inner}
+    </Link>
+  ) : (
+    inner
+  );
+}
+
+function CommRow({
+  icon: Icon,
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  label: string;
+  value: string;
+  sub: string;
+  tone: "success" | "gold" | "wine" | "neutral";
+}) {
+  const color = { success: "text-success", gold: "text-gold", wine: "text-wine", neutral: "text-muted-foreground" }[tone];
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <Icon className={cn("size-4 shrink-0", color)} strokeWidth={1.6} />
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-medium">{label}</div>
+        <div className="text-[11px] text-muted-foreground">{sub}</div>
+      </div>
+      <span className="font-display text-2xl tabular-nums text-plum">{value}</span>
+    </li>
   );
 }
