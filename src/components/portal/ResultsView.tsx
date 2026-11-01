@@ -136,15 +136,10 @@ export function ResultsView({ initialId = "P017" }: { initialId?: string }) {
             })}
           </ol>
 
-          {pair && (
-            <div className="mt-6">
-              <div className="eyebrow mb-3 text-muted-foreground">Качество на съвпадението</div>
-              <DimensionList dims={pair.dimensions} />
-              <p className="mt-4 text-[11px] text-muted-foreground">
-                Показват се само обобщения. Отговорите от въпросника и вътрешните данни на системата остават скрити.
-              </p>
-            </div>
-          )}
+          <p className="mt-4 text-[11px] text-muted-foreground">
+            Изберете ред, за да видите детайла на двойката. Показват се само обобщения — отговорите от въпросника и
+            вътрешните данни на системата остават скрити.
+          </p>
         </div>
       </div>
 
