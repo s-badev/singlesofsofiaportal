@@ -82,10 +82,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </p>
           <div className="mt-4 flex items-center gap-2.5">
             <div className="flex size-7 items-center justify-center rounded-full bg-sidebar-primary text-[11px] font-bold text-sidebar-primary-foreground">
-              ДИ
+              АБ
             </div>
             <div className="text-[12px] leading-tight">
-              <div className="text-sidebar-accent-foreground">Десислава & Ива</div>
+              <div className="text-sidebar-accent-foreground">Анелия & Биляна</div>
               <div className="text-sidebar-foreground/50">Организатори</div>
             </div>
           </div>
