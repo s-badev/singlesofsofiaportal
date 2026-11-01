@@ -1,6 +1,7 @@
 /**
  * MOCK DATA ONLY — fixtures for the visual prototype.
- * Nothing here talks to Tally, Google Sheets, n8n, Gmail or the matching engine.
+ * Nothing here talks to Tally, Google Sheets, n8n, Gmail or a matching provider;
+ * integration states shown in the UI are prototype states.
  * Shapes mirror what those systems will later provide, so screens can be wired up
  * by swapping these exports for real queries.
  *
@@ -367,7 +368,7 @@ function buildParticipants(): Participant[] {
     const day = 1 + ((i * 3) % 27);
     const hour = 9 + ((i * 5) % 13);
     const minute = (i * 17) % 60;
-    const registeredAt = `${day.toString().padStart(2, "0")}.10 · ${hour}:${minute.toString().padStart(2, "0")}`;
+    const registeredAt = `${day.toString().padStart(2, "0")}.10 · ${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}`;
     const issue = needsReview[id];
     const valid = !issue;
     const waiting = valid && matchWaiting.has(id);
@@ -397,6 +398,9 @@ function buildParticipants(): Participant[] {
 }
 
 export const participants: Participant[] = buildParticipants();
+
+/** Most recent registration (the one that filled the last place). */
+export const lastRegistered = [...participants].sort((a, b) => b.registeredAt.localeCompare(a.registeredAt))[0]!;
 
 export function getParticipant(id: string) {
   return participants.find((p) => p.id === id);
@@ -603,7 +607,7 @@ export const automations: Automation[] = [
     description: "Изпраща се веднага след валидна регистрация.",
     status: "Завършено",
     tone: "success",
-    lastRun: "27.10 · 17:59",
+    lastRun: lastRegistered.registeredAt,
     nextRun: "Местата са запълнени",
     primaryLabel: "Изпратени",
     primary: comms.confirmationSent,
@@ -821,8 +825,6 @@ export function getTopMatches(participantId: string, provider: MatchingProvider 
 /* ------------------------------------------------------------------ */
 /* Activity (current event, newest first)                               */
 /* ------------------------------------------------------------------ */
-
-const lastRegistered = [...participants].sort((a, b) => b.registeredAt.localeCompare(a.registeredAt))[0]!;
 
 export const activity = [
   { time: "12:00", text: "Напомнянията са планирани", meta: `${comms.reminderScheduled} участници · изпращане ${REMINDER_SEND_AT} · n8n`, tone: "gold" as Tone },
