@@ -28,13 +28,14 @@ const nav = [
 function Brand() {
   return (
     <div className="flex flex-col items-center px-5 pt-7 pb-5">
-      <Link to="/" aria-label="Singles of Sofia — към таблото">
+      {/* Official red logo sits on a light brand surface so it keeps its contrast on the dark sidebar. */}
+      <Link to="/" aria-label="Singles of Sofia — към таблото" className="block rounded-lg bg-ivory px-5 py-3 shadow-soft">
         <img
           src={logoAsset.url}
           alt="Singles of Sofia"
           width={626}
           height={387}
-          className="h-auto w-36"
+          className="h-auto w-32"
         />
       </Link>
       <div className="eyebrow mt-3 text-[10px] text-sidebar-foreground/55">Organizer Portal</div>
