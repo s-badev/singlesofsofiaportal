@@ -50,8 +50,6 @@ function Dashboard() {
         <div className="relative flex min-h-[270px] min-w-0 flex-col justify-between gap-6 p-5 text-plum-foreground sm:p-7 md:p-9">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="eyebrow whitespace-nowrap text-gold">Текущо събитие</span>
-            <span className="hidden h-px w-10 bg-gold/60 sm:block" />
-            <span className="font-mono text-[11px] break-all opacity-70">{e.id}</span>
           </div>
           <div className="min-w-0">
             <h1 className="font-display text-[clamp(2.25rem,10vw,3.75rem)] leading-[0.95] [overflow-wrap:anywhere]">{e.name}</h1>
