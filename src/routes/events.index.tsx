@@ -103,13 +103,20 @@ function EventsPage() {
   );
 }
 
+const automationShort: Record<PortalEvent["communication"], string> = {
+  active: "активни",
+  scheduled: "насрочени",
+  completed: "приключили",
+  paused: "на пауза",
+};
+
 function EventRow({ e }: { e: PortalEvent }) {
   const status = eventStatusLabel[deriveEventStatus(e)];
   return (
     <Link
       to="/events/$eventId"
       params={{ eventId: e.id }}
-      className="group grid items-center gap-5 p-4 transition-colors hover:bg-accent/30 md:grid-cols-[140px_1.4fr_1fr_auto]"
+      className="group grid items-center gap-5 p-4 transition-colors hover:bg-accent/30 md:grid-cols-[140px_1.4fr_190px_auto]"
     >
       <div className="overflow-hidden rounded-md">
         <img
@@ -132,7 +139,9 @@ function EventRow({ e }: { e: PortalEvent }) {
             <MapPin className="size-3" /> {e.venue ? `${e.venue}, ${e.city}` : `${e.city} · локация: ${PENDING.toLowerCase()}`}
           </span>
           <span>
-            Възраст: жени {ageRange(e.womenAgeMin, e.womenAgeMax)} · мъже {ageRange(e.menAgeMin, e.menAgeMax)}
+            {e.womenAgeMin === null && e.menAgeMin === null
+              ? `Възраст: ${PENDING.toLowerCase()}`
+              : `Възраст: жени ${ageRange(e.womenAgeMin, e.womenAgeMax)} · мъже ${ageRange(e.menAgeMin, e.menAgeMax)}`}
           </span>
         </div>
       </div>
@@ -145,7 +154,7 @@ function EventRow({ e }: { e: PortalEvent }) {
         <StatusPill tone={e.matchingEnabled ? "wine" : "neutral"}>
           {e.matchingEnabled ? `Matching · ${matchingLabel[e.matching].label}` : "Без matching"}
         </StatusPill>
-        <StatusPill tone={communicationLabel[e.communication].tone}>{communicationLabel[e.communication].label}</StatusPill>
+        <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {automationShort[e.communication]}</StatusPill>
       </div>
     </Link>
   );
