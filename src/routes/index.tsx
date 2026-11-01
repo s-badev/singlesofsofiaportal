@@ -84,7 +84,7 @@ function Dashboard() {
               <StatusPill tone="onDark">{status.label}</StatusPill>
               <StatusPill tone="onDark">Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
               <StatusPill tone="onDark">
-                {e.matchingEnabled ? `Matching — ${matchingLabel[e.matching].label.toLowerCase()}` : "Без matching"}
+                {e.matchingEnabled ? `Matching — ${matchingLabel[matchingStatus].label.toLowerCase()}` : "Без matching"}
               </StatusPill>
             </div>
             <div className="grid w-full gap-2 min-[400px]:grid-cols-2 sm:flex sm:w-auto">
@@ -95,7 +95,7 @@ function Dashboard() {
               </Button>
               {e.matchingEnabled && (
                 <Button asChild variant="gold" size="sm" className="h-11 sm:h-8">
-                  <Link to="/results">Преглед на резултатите</Link>
+                  {run ? <Link to="/results">Преглед на резултатите</Link> : <Link to="/matching">Към matching</Link>}
                 </Button>
               )}
             </div>
@@ -157,7 +157,7 @@ function Dashboard() {
         <div className="panel p-5 md:col-span-2 xl:col-span-1">
           <SectionTitle title="Активност" hint={currentEvent.name} />
           <ol className="relative space-y-3 before:absolute before:top-1 before:bottom-1 before:left-[43px] before:w-px before:bg-border">
-            {activity.map((a, i) => (
+            {feed.map((a, i) => (
               <li key={i} className="relative grid grid-cols-[36px_14px_1fr] items-start gap-2">
                 <span className="pt-0.5 text-right font-mono text-[11px] text-muted-foreground">{a.time}</span>
                 <span
