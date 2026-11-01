@@ -225,7 +225,7 @@ export interface Participant {
   reminder: "scheduled" | "delivered" | "none";
   matching: "ready" | "review" | "none";
   matchEmail: "sent" | "pending" | "none";
-  issue?: string;
+  issue?: string | undefined;
 }
 
 const womenNames = [

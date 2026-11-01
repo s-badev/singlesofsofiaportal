@@ -222,7 +222,7 @@ function ReviewDrawer({
   onDecide,
 }: {
   p: Participant;
-  decision?: Decision;
+  decision?: Decision | undefined;
   onDecide: (d: Decision) => void;
 }) {
   const needsReview = p.registration === "needs_review";
