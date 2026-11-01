@@ -31,11 +31,12 @@ const fmt = (n: number) => n.toLocaleString("bg-BG");
 export function MatchingOverview() {
   const s = matchingSummary;
   const [rerun, setRerun] = useState(false);
+  const sent = useMatchSend();
   const cells = [
     { label: "Участници в matching", value: fmt(s.participantsInRun) },
     { label: "Предложени match-ове", value: fmt(s.proposedMatches) },
     { label: "Чакат преглед", value: fmt(s.waiting) },
-    { label: "Одобрени", value: fmt(s.approved) },
+    { label: "Одобрени", value: fmt(sent ? sent.sent : s.approved) },
   ];
   return (
     <div className="panel overflow-hidden">
