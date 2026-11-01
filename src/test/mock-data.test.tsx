@@ -25,7 +25,7 @@ describe("Before We Met fixtures", () => {
 
   it("shows Anna Petrova's top match as Ivan Ivanov at 82%", () => {
     const [first] = getTopMatches("P017");
-    expect(first.partnerId).toBe("P064");
-    expect(first.mutual).toBe(82);
+    expect(first!.partnerId).toBe("P064");
+    expect(first!.mutual).toBe(82);
   });
 });

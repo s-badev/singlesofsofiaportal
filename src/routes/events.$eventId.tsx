@@ -80,13 +80,15 @@ function EventDetail() {
 
       <Tabs defaultValue="overview">
         <TabsList className="mb-5 h-auto flex-wrap justify-start gap-1 rounded-none border-b border-border bg-transparent p-0">
-          {[
+          {(
+            [
             ["overview", "Преглед"],
             ["participants", "Участници"],
             ["automations", "Автоматизации"],
             ["matching", "Matching"],
             ["results", "Резултати"],
-          ].map(([v, l]) => (
+            ] as const
+          ).map(([v, l]) => (
             <TabsTrigger
               key={v}
               value={v}

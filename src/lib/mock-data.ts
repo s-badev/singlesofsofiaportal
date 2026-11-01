@@ -182,7 +182,7 @@ export const events: PortalEvent[] = [
   },
 ];
 
-export const currentEvent = events[0];
+export const currentEvent = events[0]!;
 
 export function getEvent(id: string) {
   return events.find((e) => e.id === id);
@@ -281,7 +281,7 @@ function buildParticipants(): Participant[] {
   for (let i = 1; i <= 100; i++) {
     const id = `P${pad(i)}`;
     const gender: Gender = i <= 50 ? "F" : "M";
-    const baseName = gender === "F" ? womenNames[i - 1] : menNames[i - 51];
+    const baseName = gender === "F" ? womenNames[i - 1]! : menNames[i - 51]!;
     const name = nameOverrides[id] ?? baseName;
     const age = gender === "F" ? 27 + ((i * 7) % 12) : 29 + ((i * 5) % 13);
     const day = 1 + ((i * 3) % 27);
@@ -491,7 +491,7 @@ function summaryFor(level: number): Alignment {
 }
 
 function dims(levels: number[]): Dimension[] {
-  return dimensionLabels.map((d, i) => ({ ...d, level: levels[i], summary: summaryFor(levels[i]) }));
+  return dimensionLabels.map((d, i) => ({ ...d, level: levels[i] ?? 0, summary: summaryFor(levels[i] ?? 0) }));
 }
 
 // Hand-authored projection for the featured participant from the brief.
@@ -512,7 +512,7 @@ function fixtureMatches(p: Participant): PairResult[] {
   const n = parseInt(p.id.slice(1), 10);
   const pool = participants.filter((x) => x.gender !== p.gender && x.registration === "valid");
   return [0, 1, 2].map((r) => {
-    const partner = pool[(n * 7 + r * 11) % pool.length];
+    const partner = pool[(n * 7 + r * 11) % pool.length]!;
     const mutual = 84 - r * 3 - (n % 5);
     const offset = (n % 3) + 1;
     const l = (k: number) => Math.min(0.95, Math.max(0.55, (mutual + ((n + k * 13 + r) % 11) - 5) / 100));
