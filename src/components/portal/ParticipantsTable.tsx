@@ -1,11 +1,22 @@
-import { AlertTriangle, Check, Ban, Search, Clock } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AlertTriangle, Ban, Check, Clock, Hand, Search } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { participants as allParticipants, type Participant, type Tone } from "@/lib/mock-data";
+import { REMINDER_SEND_AT, currentEvent, participants as allParticipants, type Participant } from "@/lib/mock-data";
+import { useMatchSend } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -15,7 +26,7 @@ const filters = [
   { key: "valid", label: "Валидни" },
   { key: "review", label: "За преглед" },
   { key: "ready", label: "Готови за matching" },
-  { key: "email", label: "Чакащ имейл" },
+  { key: "email", label: "Чака одобрение" },
 ] as const;
 type FilterKey = (typeof filters)[number]["key"];
 
@@ -27,53 +38,126 @@ function matchesFilter(p: Participant, f: FilterKey) {
     case "valid":
       return p.registration === "valid";
     case "review":
-      return p.registration === "needs_review";
+      return p.registration === "needs_review" || p.matching === "waiting";
     case "ready":
       return p.matching === "ready";
     case "email":
-      return p.matchEmail === "pending";
+      return p.matchEmail === "waiting";
   }
 }
 
-const reg: Record<Participant["registration"], { label: string; tone: Tone }> = {
-  valid: { label: "Валиден", tone: "success" },
-  needs_review: { label: "За преглед", tone: "warning" },
-  withdrawn: { label: "Оттеглен", tone: "neutral" },
-};
-
-function Cell({ tone, children }: { tone: Tone; children: string }) {
-  return <StatusPill tone={tone}>{children}</StatusPill>;
-}
-const dash = <span className="text-muted-foreground/60">—</span>;
-
 type Decision = "approved" | "kept" | "excluded";
+
+/** Participant as the organizer currently sees it, after prototype decisions. */
+function effective(p: Participant, d: Decision | undefined, matchSent: boolean): Participant {
+  let r = p;
+  if (d === "approved") r = { ...r, registration: "valid", attendance: "confirmed" };
+  if (d === "excluded") r = { ...r, organizerStatus: "excluded", matchEmail: "none", matching: "none" };
+  if (matchSent && r.matchEmail === "waiting") r = { ...r, matchEmail: "sent" };
+  return r;
+}
+
+/* Quiet treatment for normal states; pills are reserved for things that need attention. */
+function Ok({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
+      <Check className="size-3.5 text-success/70" strokeWidth={2} /> {children}
+    </span>
+  );
+}
+function Muted({ icon: Icon, children }: { icon?: typeof Clock; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
+      {Icon && <Icon className="size-3.5 opacity-60" strokeWidth={1.8} />} {children}
+    </span>
+  );
+}
+const dash = <span className="text-muted-foreground/50">—</span>;
+
+function RegCell({ p }: { p: Participant }) {
+  if (p.organizerStatus === "excluded") return <StatusPill tone="danger">Изключен</StatusPill>;
+  if (p.organizerStatus === "withdrawn") return <StatusPill tone="neutral">Отказал участие</StatusPill>;
+  if (p.registration === "needs_review") return <StatusPill tone="warning">За преглед</StatusPill>;
+  return <Ok>Потвърдена</Ok>;
+}
+function QuestionnaireCell({ p }: { p: Participant }) {
+  return p.questionnaire === "complete" ? <Ok>Завършен</Ok> : <StatusPill tone="warning">Липсва информация</StatusPill>;
+}
+function ConfirmationCell({ p }: { p: Participant }) {
+  if (p.confirmation === "failed") return <StatusPill tone="danger">Неуспешно</StatusPill>;
+  return p.confirmation === "sent" ? <Ok>Изпратено</Ok> : <Muted icon={Clock}>Чака</Muted>;
+}
+function ReminderCell({ p }: { p: Participant }) {
+  if (p.reminder === "failed") return <StatusPill tone="danger">Неуспешно</StatusPill>;
+  if (p.reminder === "sent") return <Ok>Изпратено</Ok>;
+  if (p.reminder === "scheduled") return <Muted icon={Clock}>Планирано</Muted>;
+  return dash;
+}
+function MatchingCell({ p }: { p: Participant }) {
+  if (p.matching === "ready") return <Ok>Готов</Ok>;
+  if (p.matching === "waiting") return <StatusPill tone="warning">За преглед</StatusPill>;
+  return dash;
+}
+function MatchEmailCell({ p }: { p: Participant }) {
+  if (p.matchEmail === "sent") return <Ok>Изпратено</Ok>;
+  if (p.matchEmail === "approved") return <Ok>Одобрено</Ok>;
+  if (p.matchEmail === "waiting") return <Muted icon={Hand}>Чака одобрение</Muted>;
+  return dash;
+}
+
+function Avatar({ p, size }: { p: Participant; size: string }) {
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+        size,
+        p.gender === "F" ? "bg-wine-soft text-wine" : "bg-gold-soft text-plum",
+      )}
+    >
+      {p.name
+        .split(" ")
+        .map((x) => x[0])
+        .join("")}
+    </div>
+  );
+}
+
+const needsAttention = (p: Participant) =>
+  p.organizerStatus !== "active" || p.registration === "needs_review" || p.matching === "waiting";
 
 export function ParticipantsTable({ limit }: { limit?: number }) {
   const [active, setActive] = useState<FilterKey[]>([]);
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<Participant | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
+  const matchSent = !!useMatchSend();
+
+  const view = useMemo(
+    () => allParticipants.map((p) => effective(p, decisions[p.id], matchSent)),
+    [decisions, matchSent],
+  );
 
   const rows = useMemo(() => {
     const genderFilters = active.filter((f) => f === "F" || f === "M");
     const other = active.filter((f) => f !== "F" && f !== "M");
     const query = q.trim().toLowerCase();
-    return allParticipants.filter(
+    return view.filter(
       (p) =>
         (genderFilters.length === 0 || genderFilters.some((f) => matchesFilter(p, f))) &&
         other.every((f) => matchesFilter(p, f)) &&
         (!query || p.name.toLowerCase().includes(query) || p.id.toLowerCase().includes(query)),
     );
-  }, [active, q]);
+  }, [active, q, view]);
 
   const shown = limit ? rows.slice(0, limit) : rows;
+  const open = openId ? view.find((p) => p.id === openId) ?? null : null;
 
   const toggle = (f: FilterKey) =>
     setActive((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
 
   const decide = (p: Participant, d: Decision) => {
     setDecisions((cur) => ({ ...cur, [p.id]: d }));
-    setOpen(null);
+    setOpenId(null);
     const msg = { approved: "одобрен", kept: "оставен за преглед", excluded: "изключен" }[d];
     toast(`${p.id} е ${msg}`, { description: "Прототип — решението не се записва никъде." });
   };
@@ -112,57 +196,44 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
             );
           })}
         </div>
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
           {rows.length} от {allParticipants.length}
         </span>
       </div>
 
       {/* Phones: one card per participant */}
       <ul className="divide-y divide-border md:hidden">
-        {shown.map((p) => {
-          const d = decisions[p.id];
-          const r = d === "approved" ? reg.valid : d === "excluded" ? reg.withdrawn : reg[p.registration];
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => setOpen(p)}
-                className={cn(
-                  "flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40",
-                  p.registration === "needs_review" && !d && "bg-warning-soft/40",
+        {shown.map((p) => (
+          <li key={p.id}>
+            <button
+              type="button"
+              onClick={() => setOpenId(p.id)}
+              className={cn(
+                "flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40",
+                needsAttention(p) && !decisions[p.id] && "bg-warning-soft/40",
+              )}
+            >
+              <Avatar p={p} size="mt-0.5 size-8" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-medium text-foreground">{p.name}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{p.id}</span>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {p.gender === "F" ? "Жена" : "Мъж"} · {p.age} г.
+                  {!needsAttention(p) && <> · {p.matching === "ready" ? "готов за matching" : "потвърдена регистрация"}</>}
+                </div>
+                {needsAttention(p) && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                    <RegCell p={p} />
+                    {p.questionnaire === "needs_review" && <QuestionnaireCell p={p} />}
+                    {p.matching === "waiting" && <StatusPill tone="warning">Matching: за преглед</StatusPill>}
+                  </div>
                 )}
-              >
-                <div
-                  className={cn(
-                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-                    p.gender === "F" ? "bg-wine-soft text-wine" : "bg-gold-soft text-plum",
-                  )}
-                >
-                  {p.name
-                    .split(" ")
-                    .map((x) => x[0])
-                    .join("")}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate text-sm font-medium text-foreground">{p.name}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{p.id}</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {p.gender === "F" ? "Жена" : "Мъж"} · {p.age} г. · въпросник{" "}
-                    {p.questionnaire === "complete" ? "попълнен" : <span className="text-warning">непълен</span>}
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <Cell tone={r.tone}>{d === "excluded" ? "Изключен" : r.label}</Cell>
-                    {p.matching === "ready" && <Cell tone="wine">Matching: готов</Cell>}
-                    {p.matching === "review" && <Cell tone="warning">Matching: преглед</Cell>}
-                    {p.matchEmail === "pending" && <Cell tone="neutral">Имейл чака одобрение</Cell>}
-                  </div>
-                </div>
-              </button>
-            </li>
-          );
-        })}
+              </div>
+            </button>
+          </li>
+        ))}
       </ul>
 
       {/* Tablet & desktop: full table, scrolls inside its own container */}
@@ -180,92 +251,56 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
             </tr>
           </thead>
           <tbody>
-            {shown.map((p) => {
-              const d = decisions[p.id];
-              const r = d === "approved" ? reg.valid : d === "excluded" ? reg.withdrawn : reg[p.registration];
-              return (
-                <tr
-                  key={p.id}
-                  onClick={() => setOpen(p)}
-                  className={cn(
-                    "cursor-pointer border-b border-border/70 transition-colors hover:bg-accent/40",
-                    p.registration === "needs_review" && !d && "bg-warning-soft/40",
-                  )}
-                >
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className={cn(
-                          "flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-                          p.gender === "F" ? "bg-wine-soft text-wine" : "bg-gold-soft text-plum",
-                        )}
-                      >
-                        {p.name
-                          .split(" ")
-                          .map((x) => x[0])
-                          .join("")}
-                      </div>
-                      <span className="whitespace-nowrap font-medium text-foreground">{p.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{p.id}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{p.gender === "F" ? "Жена" : "Мъж"}</td>
-                  <td className="px-4 py-2.5 tabular-nums">{p.age}</td>
-                  <td className="px-4 py-2.5">
-                    <Cell tone={r.tone}>{d === "excluded" ? "Изключен" : r.label}</Cell>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {p.questionnaire === "complete" ? (
-                      <span className="inline-flex items-center gap-1 text-success">
-                        <Check className="size-3.5" /> Попълнен
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-warning">
-                        <AlertTriangle className="size-3.5" /> Непълен
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {p.confirmation === "sent" ? <Cell tone="success">Изпратено</Cell> : <Cell tone="neutral">Изчаква</Cell>}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {p.reminder === "scheduled" ? <Cell tone="gold">Насрочено</Cell> : dash}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {p.matching === "ready" ? (
-                      <Cell tone="wine">Готов</Cell>
-                    ) : p.matching === "review" ? (
-                      <Cell tone="warning">Преглед</Cell>
-                    ) : (
-                      dash
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {p.matchEmail === "sent" ? (
-                      <Cell tone="success">Изпратен</Cell>
-                    ) : p.matchEmail === "pending" ? (
-                      <Cell tone="neutral">Чака одобрение</Cell>
-                    ) : (
-                      dash
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+            {shown.map((p) => (
+              <tr
+                key={p.id}
+                onClick={() => setOpenId(p.id)}
+                className={cn(
+                  "cursor-pointer border-b border-border/70 transition-colors hover:bg-accent/40",
+                  needsAttention(p) && !decisions[p.id] && "bg-warning-soft/40",
+                )}
+              >
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar p={p} size="size-7" />
+                    <span className="whitespace-nowrap font-medium text-foreground">{p.name}</span>
+                  </div>
+                </td>
+                <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{p.id}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{p.gender === "F" ? "Жена" : "Мъж"}</td>
+                <td className="px-4 py-2.5 tabular-nums">{p.age}</td>
+                <td className="px-4 py-2.5"><RegCell p={p} /></td>
+                <td className="px-4 py-2.5"><QuestionnaireCell p={p} /></td>
+                <td className="px-4 py-2.5"><ConfirmationCell p={p} /></td>
+                <td className="px-4 py-2.5"><ReminderCell p={p} /></td>
+                <td className="px-4 py-2.5"><MatchingCell p={p} /></td>
+                <td className="px-4 py-2.5"><MatchEmailCell p={p} /></td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
 
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <SheetContent className="w-full bg-card sm:max-w-md">
-          {open && <ReviewDrawer p={open} decision={decisions[open.id]} onDecide={(d) => decide(open, d)} />}
+      <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
+        <SheetContent className="w-full overflow-y-auto bg-card sm:max-w-md">
+          {open && <ParticipantDrawer p={open} decision={decisions[open.id]} onDecide={(d) => decide(open, d)} />}
         </SheetContent>
       </Sheet>
     </div>
   );
 }
 
-function ReviewDrawer({
+const label = {
+  attendance: { confirmed: "Потвърдена", pending: "Чака" },
+  questionnaire: { complete: "Завършен", needs_review: "За преглед" },
+  confirmation: { sent: "Изпратено", pending: "Чака", failed: "Неуспешно" },
+  reminder: { scheduled: `Планирано · ${REMINDER_SEND_AT}`, sent: "Изпратено", failed: "Неуспешно", none: "—" },
+  matching: { ready: "Готов", waiting: "Чака преглед", none: "Не се прилага" },
+  matchEmail: { waiting: "Нужно е одобрение", approved: "Одобрено", sent: "Изпратено", none: "—" },
+  organizerStatus: { active: "Активен", withdrawn: "Отказал участие", excluded: "Изключен" },
+} as const;
+
+function ParticipantDrawer({
   p,
   decision,
   onDecide,
@@ -274,45 +309,68 @@ function ReviewDrawer({
   decision?: Decision | undefined;
   onDecide: (d: Decision) => void;
 }) {
-  const needsReview = p.registration === "needs_review";
+  const [confirmExclude, setConfirmExclude] = useState(false);
+  const needsReview = p.registration === "needs_review" && p.organizerStatus === "active";
+  const attention = (v: string) => ["Чака преглед", "За преглед", "Неуспешно", "Изключен", "Отказал участие"].includes(v);
+
+  const facts: [string, string][] = [
+    ["Пол", p.gender === "F" ? "Жена" : "Мъж"],
+    ["Възраст", `${p.age} г.`],
+    ["Регистриран", p.registeredAt],
+  ];
+  const statuses: [string, string][] = [
+    ["Регистрация", label.attendance[p.attendance]],
+    ["Въпросник", label.questionnaire[p.questionnaire]],
+    ["Имейл за потвърждение", label.confirmation[p.confirmation]],
+    ["Напомняне", label.reminder[p.reminder]],
+    ["Matching", label.matching[p.matching]],
+    ["Match имейл", label.matchEmail[p.matchEmail]],
+    ["Статус при организатора", label.organizerStatus[p.organizerStatus]],
+  ];
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-full flex-col">
       <SheetHeader className="text-left">
         <div className="eyebrow text-gold">{needsReview ? "Преглед на регистрация" : "Участник"}</div>
         <SheetTitle className="font-display text-3xl font-medium text-plum">{p.name}</SheetTitle>
-        <SheetDescription className="font-mono text-xs">
-          {p.id} · {p.gender === "F" ? "Жена" : "Мъж"} · {p.age} г. · регистриран {p.registeredAt}
+        <SheetDescription className="text-xs">
+          <span className="font-mono">{p.id}</span> · {currentEvent.name}
         </SheetDescription>
       </SheetHeader>
 
-      <div className="mt-6 space-y-4">
-        <div className="flex items-center justify-between rounded-md border border-border px-4 py-3">
-          <span className="text-sm text-muted-foreground">Статус</span>
-          {needsReview ? <StatusPill tone="warning">За преглед</StatusPill> : <StatusPill tone="success">Валиден</StatusPill>}
-        </div>
+      <div className="mt-5 space-y-4">
+        <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-border bg-border text-sm">
+          {facts.map(([k, v]) => (
+            <div key={k} className="min-w-0 bg-card px-3 py-2.5">
+              <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{k}</dt>
+              <dd className="mt-0.5 truncate font-medium tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
 
         {p.issue && (
           <div className="rounded-md border border-warning/30 bg-warning-soft px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-warning">
-              <AlertTriangle className="size-4" /> Проблем
+              <AlertTriangle className="size-4" /> Изисква внимание
             </div>
             <p className="mt-1 text-sm text-foreground">{p.issue}</p>
           </div>
         )}
 
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border text-sm">
-          {[
-            ["Въпросник", p.questionnaire === "complete" ? "Попълнен" : "Непълен"],
-            ["Потвърждение", p.confirmation === "sent" ? "Изпратено" : "Изчаква"],
-            ["Напомняне", p.reminder === "scheduled" ? "Насрочено" : "—"],
-            ["Matching", p.matching === "ready" ? "Готов" : p.matching === "review" ? "Преглед" : "—"],
-          ].map(([k, v]) => (
-            <div key={k} className="bg-card px-4 py-2.5">
-              <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{k}</dt>
-              <dd className="mt-0.5 font-medium">{v}</dd>
+        <dl className="divide-y divide-border rounded-md border border-border text-sm">
+          {statuses.map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className={cn("text-right font-medium", attention(v) ? "text-warning" : "text-foreground")}>{v}</dd>
             </div>
           ))}
         </dl>
+
+        <div className="rounded-md bg-muted/60 px-4 py-3 text-sm">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Последна активност</div>
+          <div className="mt-0.5 font-medium">{p.lastActivity.text}</div>
+          <div className="text-xs tabular-nums text-muted-foreground">{p.lastActivity.at}</div>
+        </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           Отговорите от въпросника не се показват тук. Решението остава изцяло за организатора — порталът не
@@ -328,19 +386,38 @@ function ReviewDrawer({
         )}
       </div>
 
-      {needsReview && (
+      {p.organizerStatus === "active" && (
         <div className="mt-auto grid gap-2 border-t border-border pt-4">
-          <Button onClick={() => onDecide("approved")}>
-            <Check /> Одобри
-          </Button>
-          <Button variant="outline" onClick={() => onDecide("kept")}>
-            <Clock /> Остави за преглед
-          </Button>
-          <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => onDecide("excluded")}>
-            <Ban /> Изключи
+          {needsReview && (
+            <>
+              <Button onClick={() => onDecide("approved")}>
+                <Check /> Одобри
+              </Button>
+              <Button variant="outline" onClick={() => onDecide("kept")}>
+                <Clock /> Остави за преглед
+              </Button>
+            </>
+          )}
+          <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmExclude(true)}>
+            <Ban /> Изключи участник
           </Button>
         </div>
       )}
+
+      <AlertDialog open={confirmExclude} onOpenChange={setConfirmExclude}>
+        <AlertDialogContent className="bg-card">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl font-medium text-plum">Изключване на {p.name}?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base text-foreground">
+              Участникът няма да бъде включен в matching и няма да получава имейли за събитието.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отказ</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onDecide("excluded")}>Изключи</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
