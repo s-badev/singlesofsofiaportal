@@ -50,7 +50,7 @@ export function ResultsView({
   const withScores = provider.capabilities.scores;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px] [&>*]:min-w-0">
+    <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)_380px] [&>*]:min-w-0">
       {/* LEFT — participants */}
       <div className="panel flex max-h-[420px] flex-col overflow-hidden lg:max-h-[760px]">
         <div className="space-y-2 border-b border-border p-3">
@@ -240,7 +240,7 @@ function PairDetail({
   const first = (n: string) => n.split(" ")[0];
   const future = getMatchingProvider("sos_engine");
   return (
-    <div className="panel flex min-w-0 flex-col overflow-hidden lg:col-span-2 xl:col-span-1">
+    <div className="panel flex min-w-0 flex-col overflow-hidden lg:col-span-2 2xl:col-span-1">
       <div className="bg-plum px-6 py-6 text-center text-plum-foreground">
         <div className="eyebrow text-gold">Детайл на двойката</div>
         <div className="mt-3 font-display text-2xl [overflow-wrap:anywhere]">{a.name}</div>
