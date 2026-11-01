@@ -228,33 +228,48 @@ export function deriveEventStatus(
   return "upcoming";
 }
 
+/*
+ * One status vocabulary for the whole portal:
+ * Завършено · Активно · Планирано · Чака · За преглед · Готово за преглед ·
+ * Нужно е одобрение · Изпратено · Неуспешно · Изключен · Отказал участие · Архивирано
+ */
 export const eventStatusLabel: Record<EventStatus, { label: string; tone: Tone }> = {
   upcoming: { label: "Предстоящо", tone: "gold" },
   registration_open: { label: "Регистрацията е отворена", tone: "success" },
   registration_closed: { label: "Регистрацията е затворена", tone: "warning" },
   completed: { label: "Завършено", tone: "info" },
-  archived: { label: "Архив", tone: "neutral" },
+  archived: { label: "Архивирано", tone: "neutral" },
 };
 export const matchingLabel: Record<MatchingStatus, { label: string; tone: Tone }> = {
-  not_started: { label: "Matching не е стартиран", tone: "neutral" },
+  not_started: { label: "Чака", tone: "neutral" },
   ready_for_review: { label: "Готово за преглед", tone: "wine" },
   approved: { label: "Одобрено", tone: "success" },
-  sent: { label: "Резултатите са изпратени", tone: "success" },
+  sent: { label: "Изпратено", tone: "success" },
   disabled: { label: "Без matching", tone: "neutral" },
 };
 export const communicationLabel: Record<CommunicationStatus, { label: string; tone: Tone }> = {
-  active: { label: "Комуникацията е активна", tone: "success" },
-  scheduled: { label: "Насрочена", tone: "gold" },
-  completed: { label: "Завършена", tone: "neutral" },
+  active: { label: "Активно", tone: "success" },
+  scheduled: { label: "Планирано", tone: "gold" },
+  completed: { label: "Завършено", tone: "neutral" },
   paused: { label: "На пауза", tone: "warning" },
 };
 
-export function ageRange(min: number | null, max: number | null) {
-  return min !== null && max !== null ? `${min}–${max}` : PENDING;
+/** Past events are finished records: a missing optional field is "—", not "still waiting". */
+export function isPastEvent(e: Pick<PortalEvent, "date">, today: string = PROTOTYPE_TODAY) {
+  return e.date < today;
 }
 
-export function dateOrPending(iso: string | null) {
-  return iso ? formatDateLabel(iso) : PENDING;
+/** Text for an unknown field: PENDING only while the event is still ahead. */
+export function missingText(e: Pick<PortalEvent, "date">) {
+  return isPastEvent(e) ? "—" : PENDING;
+}
+
+export function ageRange(min: number | null, max: number | null, missing: string = PENDING) {
+  return min !== null && max !== null ? `${min}–${max}` : missing;
+}
+
+export function dateOrPending(iso: string | null, missing: string = PENDING) {
+  return iso ? formatDateLabel(iso) : missing;
 }
 
 /* ------------------------------------------------------------------ */
