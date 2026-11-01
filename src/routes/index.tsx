@@ -180,7 +180,7 @@ function Kpi({
 }: {
   icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   label: string;
-  value: number;
+  value: number | string;
   tone?: "neutral" | "success" | "warning" | "wine" | "gold";
   balance?: number;
   link?: boolean;
