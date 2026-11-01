@@ -11,10 +11,12 @@
 
 ## Project rules
 - Organizer Portal is a frontend prototype: all data comes from `src/lib/mock-data.ts`; swap those exports for real queries later instead of scattering fixtures in components.
-- Never implement matching logic in the portal — it only displays projections from the external deterministic engine.
+- Never implement matching logic in the portal — it only displays results from the active external provider; render score/dimension fields only when that provider's `capabilities` flags allow it (via `getTopMatches`), so swapping providers changes the UI without invented numbers.
 - Match emails must only be sent after an explicit organizer confirmation dialog; no automatic sends.
 - Shared portal UI lives in `src/components/portal/`; the app shell (sidebar/top bar) wraps `<Outlet />` in `src/routes/__root.tsx`.
 - Event status is derived from dates via `deriveEventStatus()` and the `PROTOTYPE_TODAY` constant in mock-data; never hard-code status labels per event, so swapping in the real date makes the portal date-aware.
-- Unknown event fields are `null` and render as the shared `PENDING` text; never invent venue, time, ages or capacity.
+- Unknown event fields are `null`; upcoming/active events render the shared `PENDING` text, completed/archived events render "—" or omit the field. Never invent venue, time, ages or capacity.
+- Communication and readiness counters come from one shared object in mock-data (`comms`/`eventStats`); every page reads those instead of local numbers so figures always agree.
+- Prototype-only interactive state (e.g. match-send result) lives in `src/lib/prototype-state.ts` so it stays consistent across pages within a session.
 - The event timeline and matching UI follow each event's `matchingEnabled` flag: matching formats show Matching + Match emails, others show the Event step instead.
 - Responsive rule: no page-level horizontal scroll; wide content (nav strip, tables) scrolls inside its own container, and phone layouts switch to vertical/card variants (timeline, participants) instead of shrinking desktop rows.
