@@ -47,40 +47,40 @@ function Dashboard() {
           className="absolute inset-0 h-full w-full object-cover object-[70%_50%]"
         />
         <div className="absolute inset-0 bg-hero-scrim" />
-        <div className="relative flex min-h-[270px] flex-col justify-between gap-6 p-7 text-plum-foreground md:p-9">
-          <div className="flex items-center gap-3">
-            <span className="eyebrow text-gold">Текущо събитие</span>
-            <span className="h-px w-10 bg-gold/60" />
-            <span className="font-mono text-[11px] opacity-70">{e.id}</span>
+        <div className="relative flex min-h-[270px] min-w-0 flex-col justify-between gap-6 p-5 text-plum-foreground sm:p-7 md:p-9">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="eyebrow whitespace-nowrap text-gold">Текущо събитие</span>
+            <span className="hidden h-px w-10 bg-gold/60 sm:block" />
+            <span className="font-mono text-[11px] break-all opacity-70">{e.id}</span>
           </div>
-          <div>
-            <h1 className="font-display text-5xl leading-none md:text-6xl">{e.name}</h1>
+          <div className="min-w-0">
+            <h1 className="font-display text-[clamp(2.25rem,10vw,3.75rem)] leading-[0.95] [overflow-wrap:anywhere]">{e.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm opacity-90">
               <span>{e.dateLabel}</span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="size-3.5 text-gold" /> {e.time ?? PENDING}
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <Clock className="size-3.5 shrink-0 text-gold" /> {e.time ?? PENDING}
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="size-3.5 text-gold" /> {e.venue ?? PENDING} · {e.city}
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <MapPin className="size-3.5 shrink-0 text-gold" /> {e.venue ?? PENDING} · {e.city}
               </span>
             </div>
           </div>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+            <div className="flex min-w-0 flex-wrap gap-2">
               <StatusPill tone="onDark">{status.label}</StatusPill>
               <StatusPill tone="onDark">{communicationLabel[e.communication].label}</StatusPill>
               <StatusPill tone="onDark">
                 {e.matchingEnabled ? `Matching — ${matchingLabel[e.matching].label.toLowerCase()}` : "Без matching"}
               </StatusPill>
             </div>
-            <div className="flex gap-2">
-              <Button asChild variant="onDark" size="sm">
+            <div className="grid w-full gap-2 min-[400px]:grid-cols-2 sm:flex sm:w-auto">
+              <Button asChild variant="onDark" size="sm" className="h-11 sm:h-8">
                 <Link to="/events/$eventId" params={{ eventId: e.id }}>
                   Детайли за събитието
                 </Link>
               </Button>
               {e.matchingEnabled && (
-                <Button asChild variant="gold" size="sm">
+                <Button asChild variant="gold" size="sm" className="h-11 sm:h-8">
                   <Link to="/results">Преглед на резултатите</Link>
                 </Button>
               )}
@@ -90,7 +90,7 @@ function Dashboard() {
       </section>
 
       {/* KPIs */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <section className="grid grid-cols-1 gap-3 min-[300px]:grid-cols-2 md:grid-cols-5 [&>*]:min-w-0 [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
         <Kpi icon={ClipboardList} label="Регистрации" value={eventStats.registrations} />
         <Kpi icon={CheckCircle2} label="Валидни профила" value={eventStats.valid} tone="success" />
         <Kpi icon={AlertCircle} label="За преглед" value={eventStats.needsReview} tone="warning" link />
@@ -112,7 +112,7 @@ function Dashboard() {
 
       <EventTimeline event={e} />
 
-      <section className="grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr]">
+      <section className="grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr] [&>*]:min-w-0">
         <div className="panel p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-2xl text-plum">Комуникация</h2>
