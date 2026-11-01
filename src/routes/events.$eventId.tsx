@@ -172,14 +172,20 @@ function EventDetail() {
                         {e.women}
                         <span className="text-xl text-muted-foreground"> / {e.womenCapacity ?? "—"}</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">Жени регистрирани · {currentEventStats(e)?.women ?? "—"} потвърдени · възраст {ageRange(e.womenAgeMin, e.womenAgeMax, missing)}</div>
+                      <div className="text-xs font-medium text-foreground">Жени · регистрирани / лимит</div>
+                      <div className="text-xs text-muted-foreground">
+                        {currentEventStats(e) ? `${currentEventStats(e)!.women} потвърдени · ` : ""}възраст {ageRange(e.womenAgeMin, e.womenAgeMax, missing)}
+                      </div>
                     </div>
                     <div className="text-right">
                       <div className="num text-4xl text-gold">
                         {e.men}
                         <span className="text-xl text-muted-foreground"> / {e.menCapacity ?? "—"}</span>
                       </div>
-                      <div className="text-xs text-muted-foreground">Мъже регистрирани · {currentEventStats(e)?.men ?? "—"} потвърдени · възраст {ageRange(e.menAgeMin, e.menAgeMax, missing)}</div>
+                      <div className="text-xs font-medium text-foreground">Мъже · регистрирани / лимит</div>
+                      <div className="text-xs text-muted-foreground">
+                        {currentEventStats(e) ? `${currentEventStats(e)!.men} потвърдени · ` : ""}възраст {ageRange(e.menAgeMin, e.menAgeMax, missing)}
+                      </div>
                     </div>
                   </div>
                   <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
