@@ -3,6 +3,9 @@
  * Nothing here talks to Tally, Google Sheets, n8n, Gmail or the matching engine.
  * Shapes mirror what those systems will later provide, so screens can be wired up
  * by swapping these exports for real queries.
+ *
+ * Event names and dates are the real Singles of Sofia events. Any field that is
+ * not known yet is `null` and rendered as PENDING ("Очаква информация").
  */
 import heroRooftop from "@/assets/hero-rooftop.jpg";
 import wineBar from "@/assets/event-wine-bar.jpg";
@@ -13,8 +16,19 @@ import cocktail from "@/assets/event-cocktail.jpg";
 
 export type Tone = "success" | "warning" | "wine" | "gold" | "info" | "neutral" | "danger";
 
-export type RegistrationStatus = "open" | "closed" | "upcoming";
-export type MatchingStatus = "not_started" | "ready_for_review" | "approved" | "sent";
+/** Shown wherever a real value is not known yet. Never invent a value instead. */
+export const PENDING = "Очаква информация";
+
+/**
+ * The prototype's "today". Statuses are derived from this and the event dates,
+ * so swapping it for `new Date()` later makes the whole portal date-aware.
+ */
+export const PROTOTYPE_TODAY = "2026-11-01";
+/** Completed events older than this move to the archive. */
+export const ARCHIVE_AFTER_DAYS = 30;
+
+export type EventStatus = "upcoming" | "registration_open" | "registration_closed" | "completed" | "archived";
+export type MatchingStatus = "not_started" | "ready_for_review" | "approved" | "sent" | "disabled";
 export type CommunicationStatus = "active" | "scheduled" | "completed" | "paused";
 
 export interface PortalEvent {
@@ -22,164 +36,167 @@ export interface PortalEvent {
   name: string;
   date: string; // ISO date
   dateLabel: string;
-  time: string;
-  venue: string;
+  time: string | null;
+  venue: string | null;
   city: string;
-  ageGroup: string;
-  womenAge: string;
-  menAge: string;
-  registrations: number;
-  women: number;
-  men: number;
-  registration: RegistrationStatus;
+  womenAgeMin: number | null;
+  womenAgeMax: number | null;
+  menAgeMin: number | null;
+  menAgeMax: number | null;
+  womenCapacity: number | null;
+  menCapacity: number | null;
+  /** Registered counts — only known where participant fixtures exist. */
+  registrations: number | null;
+  women: number | null;
+  men: number | null;
+  matchingEnabled: boolean;
   matching: MatchingStatus;
   communication: CommunicationStatus;
+  registrationOpensAt: string | null; // ISO date
+  registrationDeadline: string | null; // ISO date
+  questionnaireDeadline: string | null; // ISO date
+  tallyForm: string | null;
+  googleSheet: string | null;
+  reminderTiming: string | null;
+  followUpTiming: string | null;
   image: string;
-  tallyForm: string;
-  googleSheet: string;
-  deadline: string;
   topN: number;
 }
 
-export const events: PortalEvent[] = [
-  {
-    id: "SOS-2026-10-BWM",
-    name: "Before We Met",
-    date: "2026-10-08",
-    dateLabel: "08 октомври 2026",
-    time: "19:30–23:30",
-    venue: "Sky Lounge, бул. Витоша",
+const months = [
+  "януари", "февруари", "март", "април", "май", "юни",
+  "юли", "август", "септември", "октомври", "ноември", "декември",
+];
+
+export function formatDateLabel(iso: string) {
+  const [y, m, d] = iso.split("-");
+  return `${d} ${months[Number(m) - 1]} ${y}`;
+}
+
+export function formatDateShort(iso: string) {
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}.${y}`;
+}
+
+type EventInput = Omit<PortalEvent, "dateLabel">;
+
+/** A real event whose operational details have not been entered yet. */
+function realEvent(
+  e: Pick<EventInput, "id" | "name" | "date" | "image" | "matchingEnabled" | "matching" | "communication"> &
+    Partial<EventInput>,
+): PortalEvent {
+  const base: EventInput = {
+    time: null,
+    venue: null,
     city: "София",
-    ageGroup: "28–40",
-    womenAge: "27–38",
-    menAge: "29–41",
+    womenAgeMin: null,
+    womenAgeMax: null,
+    menAgeMin: null,
+    menAgeMax: null,
+    womenCapacity: null,
+    menCapacity: null,
+    registrations: null,
+    women: null,
+    men: null,
+    registrationOpensAt: null,
+    registrationDeadline: null,
+    questionnaireDeadline: null,
+    tallyForm: null,
+    googleSheet: null,
+    reminderTiming: null,
+    followUpTiming: null,
+    topN: 3,
+    ...e,
+  };
+  return { ...base, dateLabel: formatDateLabel(base.date) };
+}
+
+/*
+ * matchingEnabled reflects which formats use the questionnaire + matching flow.
+ * Prototype assumption: The Taste of Connection editions and Before We Met use it,
+ * the other formats do not. Confirm with the organizers.
+ */
+export const events: PortalEvent[] = [
+  realEvent({
+    id: "SOS-2026-11-TOC2",
+    name: "The Taste of Connection 2",
+    date: "2026-11-05",
+    image: pasta,
+    matchingEnabled: true,
+    matching: "ready_for_review",
+    communication: "active",
+    // Prototype values that drive the participant fixtures below.
+    womenCapacity: 50,
+    menCapacity: 50,
     registrations: 100,
     women: 50,
     men: 50,
-    registration: "open",
-    matching: "ready_for_review",
-    communication: "active",
-    image: heroRooftop,
-    tallyForm: "tally.so/r/sos-bwm-1026",
-    googleSheet: "SOS · Before We Met · Участници",
-    deadline: "04 октомври 2026, 23:59",
-    topN: 3,
-  },
-  {
-    id: "SOS-2026-11-CHN",
-    name: "The Chemistry Night",
-    date: "2026-11-14",
-    dateLabel: "14 ноември 2026",
-    time: "20:00–00:00",
-    venue: "Bar Petit, ул. Шишман",
-    city: "София",
-    ageGroup: "30–45",
-    womenAge: "29–42",
-    menAge: "31–46",
-    registrations: 42,
-    women: 22,
-    men: 20,
-    registration: "open",
-    matching: "not_started",
-    communication: "active",
-    image: cocktail,
-    tallyForm: "tally.so/r/sos-chn-1126",
-    googleSheet: "SOS · Chemistry Night · Участници",
-    deadline: "10 ноември 2026, 23:59",
-    topN: 3,
-  },
-  {
-    id: "SOS-2026-12-RRC",
-    name: "Retro Romance & Real Connections",
-    date: "2026-12-05",
-    dateLabel: "05 декември 2026",
-    time: "19:30–23:30",
-    venue: "Vinyl Club, ул. Оборище",
-    city: "София",
-    ageGroup: "26–38",
-    womenAge: "25–36",
-    menAge: "27–39",
-    registrations: 0,
-    women: 0,
-    men: 0,
-    registration: "upcoming",
-    matching: "not_started",
-    communication: "scheduled",
+    reminderTiming: "3 дни преди",
+    followUpTiming: "1 ден след",
+  }),
+  realEvent({
+    id: "SOS-2026-10-LSH",
+    name: "The Love Spell – Halloween Edition",
+    date: "2026-10-29",
     image: retro,
-    tallyForm: "tally.so/r/sos-rrc-1226",
-    googleSheet: "SOS · Retro Romance · Участници",
-    deadline: "01 декември 2026, 23:59",
-    topN: 3,
-  },
-  {
-    id: "SOS-2026-09-LWP",
-    name: "Love, Wine & Pasta",
-    date: "2026-09-12",
-    dateLabel: "12 септември 2026",
-    time: "19:00–23:00",
-    venue: "Trattoria Mezza, Лозенец",
-    city: "София",
-    ageGroup: "30–42",
-    womenAge: "29–40",
-    menAge: "31–43",
-    registrations: 64,
-    women: 32,
-    men: 32,
-    registration: "closed",
-    matching: "sent",
+    matchingEnabled: false,
+    matching: "disabled",
     communication: "completed",
-    image: pasta,
-    tallyForm: "tally.so/r/sos-lwp-0926",
-    googleSheet: "SOS · Love Wine Pasta · Участници",
-    deadline: "08 септември 2026, 23:59",
-    topN: 3,
-  },
-  {
-    id: "SOS-2026-07-SCC",
-    name: "Summer Clues & Chemistry",
-    date: "2026-07-18",
-    dateLabel: "18 юли 2026",
-    time: "19:30–23:30",
-    venue: "Terrace 360, Изток",
-    city: "София",
-    ageGroup: "27–38",
-    womenAge: "26–36",
-    menAge: "28–39",
-    registrations: 80,
-    women: 40,
-    men: 40,
-    registration: "closed",
-    matching: "sent",
-    communication: "completed",
-    image: terrace,
-    tallyForm: "tally.so/r/sos-scc-0726",
-    googleSheet: "SOS · Summer Clues · Участници",
-    deadline: "14 юли 2026, 23:59",
-    topN: 3,
-  },
-  {
-    id: "SOS-2026-06-MRT",
-    name: "Meet me on the Rooftop",
-    date: "2026-06-20",
-    dateLabel: "20 юни 2026",
-    time: "20:00–00:00",
-    venue: "Rooftop Bar 14, Център",
-    city: "София",
-    ageGroup: "28–40",
-    womenAge: "27–38",
-    menAge: "29–41",
-    registrations: 90,
-    women: 45,
-    men: 45,
-    registration: "closed",
-    matching: "sent",
-    communication: "completed",
+  }),
+  realEvent({
+    id: "SOS-2026-10-TOC",
+    name: "The Taste of Connection",
+    date: "2026-10-22",
     image: wineBar,
-    tallyForm: "tally.so/r/sos-mrt-0626",
-    googleSheet: "SOS · Rooftop · Участници",
-    deadline: "16 юни 2026, 23:59",
-    topN: 3,
-  },
+    matchingEnabled: true,
+    matching: "sent",
+    communication: "completed",
+  }),
+  realEvent({
+    id: "SOS-2026-10-BWM",
+    name: "Before We Met",
+    date: "2026-10-08",
+    image: heroRooftop,
+    matchingEnabled: true,
+    matching: "sent",
+    communication: "completed",
+  }),
+  realEvent({
+    id: "SOS-2026-09-FIL",
+    name: "Fall in Love",
+    date: "2026-09-30",
+    image: cocktail,
+    matchingEnabled: false,
+    matching: "disabled",
+    communication: "completed",
+  }),
+  realEvent({
+    id: "SOS-2026-09-ACR",
+    name: "Autumn Crush",
+    date: "2026-09-27",
+    image: terrace,
+    matchingEnabled: false,
+    matching: "disabled",
+    communication: "completed",
+  }),
+  realEvent({
+    id: "SOS-2026-09-LRD",
+    name: "Last Rooftop Date Night of the Summer",
+    date: "2026-09-13",
+    image: heroRooftop,
+    matchingEnabled: false,
+    matching: "disabled",
+    communication: "completed",
+  }),
+  realEvent({
+    id: "SOS-2026-08-MRT3",
+    name: "Meet me on the Rooftop – Part 3 – Singles of Sofia Birthday",
+    date: "2026-08-28",
+    image: terrace,
+    matchingEnabled: false,
+    matching: "disabled",
+    communication: "completed",
+  }),
 ];
 
 export const currentEvent = events[0]!;
@@ -188,16 +205,42 @@ export function getEvent(id: string) {
   return events.find((e) => e.id === id);
 }
 
-export const registrationLabel: Record<RegistrationStatus, { label: string; tone: Tone }> = {
-  open: { label: "Регистрацията е отворена", tone: "success" },
-  closed: { label: "Регистрацията е затворена", tone: "neutral" },
-  upcoming: { label: "Предстои отваряне", tone: "gold" },
+function daysBetween(fromIso: string, toIso: string) {
+  return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86_400_000);
+}
+
+/**
+ * Status comes from the dates, never from a hard-coded label:
+ * past → completed (archived after ARCHIVE_AFTER_DAYS); future → registration
+ * open/closed when the registration window is known, otherwise upcoming.
+ */
+export function deriveEventStatus(
+  e: Pick<PortalEvent, "date" | "registrationOpensAt" | "registrationDeadline">,
+  today: string = PROTOTYPE_TODAY,
+): EventStatus {
+  if (e.date < today) {
+    return daysBetween(e.date, today) > ARCHIVE_AFTER_DAYS ? "archived" : "completed";
+  }
+  if (e.registrationDeadline) {
+    if (today > e.registrationDeadline) return "registration_closed";
+    if (!e.registrationOpensAt || today >= e.registrationOpensAt) return "registration_open";
+  }
+  return "upcoming";
+}
+
+export const eventStatusLabel: Record<EventStatus, { label: string; tone: Tone }> = {
+  upcoming: { label: "Предстоящо", tone: "gold" },
+  registration_open: { label: "Регистрацията е отворена", tone: "success" },
+  registration_closed: { label: "Регистрацията е затворена", tone: "warning" },
+  completed: { label: "Завършено", tone: "info" },
+  archived: { label: "Архив", tone: "neutral" },
 };
 export const matchingLabel: Record<MatchingStatus, { label: string; tone: Tone }> = {
   not_started: { label: "Matching не е стартиран", tone: "neutral" },
   ready_for_review: { label: "Готово за преглед", tone: "wine" },
   approved: { label: "Одобрено", tone: "success" },
   sent: { label: "Резултатите са изпратени", tone: "success" },
+  disabled: { label: "Без matching", tone: "neutral" },
 };
 export const communicationLabel: Record<CommunicationStatus, { label: string; tone: Tone }> = {
   active: { label: "Комуникацията е активна", tone: "success" },
@@ -205,6 +248,14 @@ export const communicationLabel: Record<CommunicationStatus, { label: string; to
   completed: { label: "Завършена", tone: "neutral" },
   paused: { label: "На пауза", tone: "warning" },
 };
+
+export function ageRange(min: number | null, max: number | null) {
+  return min !== null && max !== null ? `${min}–${max}` : PENDING;
+}
+
+export function dateOrPending(iso: string | null) {
+  return iso ? formatDateLabel(iso) : PENDING;
+}
 
 /* ------------------------------------------------------------------ */
 /* Participants                                                         */
@@ -287,7 +338,7 @@ function buildParticipants(): Participant[] {
     const day = 1 + ((i * 3) % 27);
     const hour = 9 + ((i * 5) % 13);
     const minute = (i * 17) % 60;
-    const registeredAt = `${day.toString().padStart(2, "0")}.09 · ${hour}:${minute.toString().padStart(2, "0")}`;
+    const registeredAt = `${day.toString().padStart(2, "0")}.10 · ${hour}:${minute.toString().padStart(2, "0")}`;
     const issue = needsReview[id];
     const valid = !issue;
     if (valid) validIndex++;
@@ -380,7 +431,7 @@ export const automations: Automation[] = [
     status: "Насрочена",
     tone: "gold",
     lastRun: "Днес, 12:00 (подготовка)",
-    nextRun: "05 октомври, 10:00",
+    nextRun: "02 ноември, 10:00",
     sent: 80,
     failed: 0,
     summary: "80 насрочени",
@@ -404,7 +455,7 @@ export const automations: Automation[] = [
     status: "Насрочена",
     tone: "gold",
     lastRun: "—",
-    nextRun: "09 октомври, 11:00",
+    nextRun: "06 ноември, 11:00",
     sent: null,
     failed: null,
     summary: "Насрочена",
@@ -415,7 +466,7 @@ export const communicationStatus = [
   { key: "confirmation", label: "Потвърждение", value: "96 / 96", sub: "доставени", progress: 100, tone: "success" as Tone, failed: 0 },
   { key: "reminder", label: "Напомняне", value: "80 / 96", sub: "насрочени за доставка", progress: 83, tone: "gold" as Tone, failed: 2 },
   { key: "match", label: "Match имейл", value: "—", sub: "Очаква одобрение", progress: 0, tone: "wine" as Tone, failed: 0 },
-  { key: "thanks", label: "Благодарност", value: "—", sub: "Насрочена за 09.10", progress: 0, tone: "neutral" as Tone, failed: 0 },
+  { key: "thanks", label: "Благодарност", value: "—", sub: "Насрочена за 06.11", progress: 0, tone: "neutral" as Tone, failed: 0 },
 ];
 
 export const failedEmails = [
@@ -444,7 +495,7 @@ export const matchingSummary = {
   scoredPairs: 2218,
   config: "real-v1",
   status: "Готово за преглед",
-  lastRun: "07 октомври 2026, 22:14",
+  lastRun: "31 октомври 2026, 22:14",
 };
 
 export const matchingAudit = [
@@ -452,7 +503,7 @@ export const matchingAudit = [
   { label: "Версия на нормализацията", value: "norm-2026.09" },
   { label: "Config ID", value: "real-v1" },
   { label: "Input hash", value: "sha256:9f4c…e21a" },
-  { label: "Run ID", value: "run_2026-10-07T22:14:08Z_7a3d" },
+  { label: "Run ID", value: "run_2026-10-31T22:14:08Z_7a3d" },
 ];
 
 export type Alignment = "Силно съвпадение" | "Добро припокриване" | "Съвместимо" | "Добро съвпадение" | "Частично съвпадение";
