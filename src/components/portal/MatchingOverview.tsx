@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { matchingAudit, matchingSummary } from "@/lib/mock-data";
+import { currentEvent, eventStats, matchingAudit, matchingReadiness, matchingSummary } from "@/lib/mock-data";
 import { StatusPill } from "./StatusPill";
 
 const fmt = (n: number) => n.toLocaleString("bg-BG");
@@ -23,7 +23,7 @@ export function MatchingOverview() {
       <div className="flex flex-wrap items-start justify-between gap-4 p-6">
         <div>
           <div className="eyebrow text-gold">Събитие</div>
-          <h2 className="mt-1 font-display text-4xl text-plum">Before We Met</h2>
+          <h2 className="mt-1 font-display text-4xl text-plum">{currentEvent.name}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusPill tone="wine">{s.status}</StatusPill>
             <span className="text-xs text-muted-foreground">
@@ -98,9 +98,10 @@ export function MatchingSummaryCard() {
         <StatusPill tone="wine">{s.status}</StatusPill>
       </div>
       <dl className="mt-4 space-y-3">
-        <Row label="Възможни двойки" value={fmt(s.possiblePairs)} />
+        <Row label="Готови участници" value={fmt(eventStats.matchReady)} />
         <Row label="Оценени двойки" value={fmt(s.scoredPairs)} />
-        <Row label="Конфигурация" value={s.config} mono />
+        <Row label="Двойки за преглед" value={fmt(matchingReadiness.matchesForReview)} />
+        <Row label="Одобрени двойки" value={fmt(matchingReadiness.emailsApproved)} />
       </dl>
       <div className="mt-auto pt-4">
         <Button asChild size="sm" variant="outline" className="w-full">
@@ -116,6 +117,36 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
     <div className="flex items-baseline justify-between border-b border-border/70 pb-2">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={mono ? "font-mono text-sm text-wine" : "font-display text-2xl text-plum tabular-nums"}>{value}</dd>
+    </div>
+  );
+}
+
+export function MatchingReadiness() {
+  const r = matchingReadiness;
+  const total = eventStats.registrations;
+  const rows: { label: string; value: string; tone?: string }[] = [
+    { label: "Попълнени въпросници", value: `${fmt(r.questionnairesComplete)} / ${fmt(total)}` },
+    { label: "Допустими участници", value: fmt(r.eligible) },
+    { label: "Готови за matching", value: fmt(r.ready), tone: "text-wine" },
+    { label: "Matching завършен", value: r.matchingCompleted ? "Да" : "Не", tone: r.matchingCompleted ? "text-success" : undefined },
+    { label: "Двойки за преглед от организатор", value: fmt(r.matchesForReview), tone: "text-warning" },
+    { label: "Одобрени match имейли", value: fmt(r.emailsApproved) },
+    { label: "Изпратени match имейли", value: fmt(r.emailsSent) },
+  ];
+  return (
+    <div className="panel">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
+        <h2 className="font-display text-2xl text-plum">Готовност за matching</h2>
+        <span className="text-xs text-muted-foreground">Одобрението от организатор е задължително</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4 xl:grid-cols-7">
+        {rows.map((row) => (
+          <div key={row.label} className="bg-card px-4 py-3.5">
+            <dt className="text-[11px] leading-tight text-muted-foreground">{row.label}</dt>
+            <dd className={`mt-1 font-display text-2xl tabular-nums ${row.tone ?? "text-plum"}`}>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

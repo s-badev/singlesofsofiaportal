@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/portal/AppShell";
 import { ParticipantsTable } from "@/components/portal/ParticipantsTable";
 import { StatusPill } from "@/components/portal/StatusPill";
-import { eventStats } from "@/lib/mock-data";
+import { eventStats, currentEvent, formatDateShort } from "@/lib/mock-data";
 
 export const Route = createFileRoute("/participants")({
   head: () => ({
@@ -21,7 +21,7 @@ function ParticipantsPage() {
   return (
     <div className="mx-auto max-w-[1320px]">
       <PageHeader
-        eyebrow="Before We Met · 08.10.2026"
+        eyebrow={`${currentEvent.name} · ${formatDateShort(currentEvent.date)}`}
         title="Участници"
         description="Реални хора, внимателно подбрани. Кликнете на ред, за да прегледате регистрацията."
         actions={

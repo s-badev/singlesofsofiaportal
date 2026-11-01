@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { automations, communicationStatus, failedEmails } from "@/lib/mock-data";
+import { automations, communicationStatus, currentEvent, failedEmails } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -72,7 +72,7 @@ export function CommunicationPanels() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl text-plum">Статус на комуникацията</h2>
-          <span className="text-xs text-muted-foreground">Before We Met</span>
+          <span className="text-xs text-muted-foreground">{currentEvent.name}</span>
         </div>
         <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
           Неуспешни имейли · {failedEmails.length}
