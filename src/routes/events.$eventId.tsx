@@ -2,9 +2,10 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
 import { AutomationCards, CommunicationPanels } from "@/components/portal/Automations";
+import { EventReadiness } from "@/components/portal/EventReadiness";
 import { EventTimeline } from "@/components/portal/EventTimeline";
 import { MatchEmailControl } from "@/components/portal/MatchEmailControl";
-import { MatchingAudit, MatchingOverview } from "@/components/portal/MatchingOverview";
+import { MatchingAudit, MatchingOverview, MatchingReadiness } from "@/components/portal/MatchingOverview";
 import { ParticipantsTable } from "@/components/portal/ParticipantsTable";
 import { ResultsView } from "@/components/portal/ResultsView";
 import { StatusPill } from "@/components/portal/StatusPill";
@@ -143,23 +144,36 @@ function EventDetail() {
             <div className="panel p-5">
               <h2 className="font-display text-2xl text-plum">Баланс на групата</h2>
               <p className="mt-1 text-xs text-muted-foreground">Равен брой жени и мъже — основата на всяка вечер.</p>
-              <div className="mt-5 flex items-end justify-between">
-                <div>
-                  <div className="font-display text-5xl text-wine">{e.women}</div>
-                  <div className="text-xs text-muted-foreground">Жени · {e.womenAge}</div>
-                </div>
-                <div className="text-right">
-                  <div className="font-display text-5xl text-gold">{e.men}</div>
-                  <div className="text-xs text-muted-foreground">Мъже · {e.menAge}</div>
-                </div>
-              </div>
-              <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="bg-wine" style={{ width: `${e.registrations ? (e.women / e.registrations) * 100 : 50}%` }} />
-                <div className="flex-1 bg-gold" />
-              </div>
+              {e.women === null || e.men === null ? (
+                <p className="mt-5 text-sm text-muted-foreground">Регистрации и капацитет: {PENDING.toLowerCase()}.</p>
+              ) : (
+                <>
+                  <div className="mt-5 flex items-end justify-between">
+                    <div>
+                      <div className="font-display text-5xl text-wine">
+                        {e.women}
+                        <span className="text-2xl text-muted-foreground"> / {e.womenCapacity ?? "—"}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">Жени · {ageRange(e.womenAgeMin, e.womenAgeMax)}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-display text-5xl text-gold">
+                        {e.men}
+                        <span className="text-2xl text-muted-foreground"> / {e.menCapacity ?? "—"}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">Мъже · {ageRange(e.menAgeMin, e.menAgeMax)}</div>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="bg-wine" style={{ width: `${e.registrations ? (e.women / e.registrations) * 100 : 50}%` }} />
+                    <div className="flex-1 bg-gold" />
+                  </div>
+                </>
+              )}
             </div>
           </div>
-          {isCurrent && <EventTimeline />}
+          {isCurrent && <EventReadiness event={e} />}
+          <EventTimeline event={e} />
         </TabsContent>
 
         <TabsContent value="participants">{isCurrent ? <ParticipantsTable /> : <Placeholder />}</TabsContent>
@@ -179,27 +193,32 @@ function EventDetail() {
           )}
         </TabsContent>
 
-        <TabsContent value="matching" className="space-y-5">
-          {isCurrent ? (
-            <>
-              <MatchingOverview />
-              <MatchingAudit />
-            </>
-          ) : (
-            <Placeholder />
-          )}
-        </TabsContent>
+        {e.matchingEnabled && (
+          <>
+            <TabsContent value="matching" className="space-y-5">
+              {isCurrent ? (
+                <>
+                  <MatchingOverview />
+                  <MatchingReadiness />
+                  <MatchingAudit />
+                </>
+              ) : (
+                <Placeholder />
+              )}
+            </TabsContent>
 
-        <TabsContent value="results" className="space-y-5">
-          {isCurrent ? (
-            <>
-              <MatchEmailControl />
-              <ResultsView />
-            </>
-          ) : (
-            <Placeholder />
-          )}
-        </TabsContent>
+            <TabsContent value="results" className="space-y-5">
+              {isCurrent ? (
+                <>
+                  <MatchEmailControl />
+                  <ResultsView />
+                </>
+              ) : (
+                <Placeholder />
+              )}
+            </TabsContent>
+          </>
+        )}
       </Tabs>
     </div>
   );
@@ -208,7 +227,7 @@ function EventDetail() {
 function Placeholder() {
   return (
     <div className="panel px-6 py-14 text-center">
-      <p className="font-display text-2xl text-plum">Примерните данни са само за Before We Met</p>
+      <p className="font-display text-2xl text-plum">Примерните данни са само за {currentEvent.name}</p>
       <p className="mt-1 text-sm text-muted-foreground">Тук ще се появят реалните данни след свързване с Google Sheets и matching системата.</p>
     </div>
   );
