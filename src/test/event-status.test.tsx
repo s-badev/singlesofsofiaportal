@@ -59,3 +59,14 @@ describe("timeline depends on matchingEnabled", () => {
     ]);
   });
 });
+
+import { activity as _activity, currentEvent as _current, matchingLabel as _ml, readinessStages as _stages } from "@/lib/mock-data";
+
+describe("current event matching has not run yet", () => {
+  it("is labelled ready to start, with 92 ready and no completed run in activity", () => {
+    expect(_ml[_current.matching].label).toBe("Готово за стартиране");
+    expect(_stages.find((s) => s.label === "Matching")?.note).toBe("92 готови");
+    expect(_stages.find((s) => s.label === "Валидиране")?.note).toBe("4 за преглед");
+    expect(_activity.some((a) => a.text.includes("завърши"))).toBe(false);
+  });
+});
