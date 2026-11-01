@@ -22,7 +22,6 @@ import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
 import {
   FOLLOW_UP_SEND_AT,
-  PENDING,
   REMINDER_SEND_AT,
   activity,
   communicationLabel,
