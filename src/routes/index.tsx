@@ -83,7 +83,7 @@ function Dashboard() {
           <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div className="flex min-w-0 flex-wrap gap-2">
               <StatusPill tone="onDark">{status.label}</StatusPill>
-              <StatusPill tone="onDark">{communicationLabel[e.communication].label}</StatusPill>
+              <StatusPill tone="onDark">Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
               <StatusPill tone="onDark">
                 {e.matchingEnabled ? `Matching — ${matchingLabel[e.matching].label.toLowerCase()}` : "Без matching"}
               </StatusPill>
@@ -187,14 +187,12 @@ function Kpi({
   label,
   value,
   tone = "neutral",
-  balance,
   link,
 }: {
   icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   label: string;
   value: number | string;
   tone?: "neutral" | "success" | "warning" | "wine" | "gold";
-  balance?: number;
   link?: boolean;
 }) {
   const color = {
