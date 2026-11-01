@@ -21,9 +21,10 @@ import {
   currentEvent,
   eventStats,
   matchingAudit,
+  matchingLabel,
   matchingSummary,
 } from "@/lib/mock-data";
-import { useMatchSend } from "@/lib/prototype-state";
+import { startMatchingRun, useMatchSend, useMatchingRun, useMatchingStatus } from "@/lib/prototype-state";
 import { StatusPill } from "./StatusPill";
 
 const fmt = (n: number) => n.toLocaleString("bg-BG");
@@ -32,11 +33,13 @@ export function MatchingOverview() {
   const s = matchingSummary;
   const [rerun, setRerun] = useState(false);
   const sent = useMatchSend();
+  const run = useMatchingRun();
+  const status = matchingLabel[useMatchingStatus(currentEvent)];
   const cells = [
-    { label: "Участници в matching", value: fmt(s.participantsInRun) },
-    { label: "Предложени match-ове", value: fmt(s.proposedMatches) },
-    { label: "Чакат преглед", value: fmt(s.waiting) },
-    { label: "Одобрени", value: fmt(sent ? sent.sent : s.approved) },
+    { label: run ? "Участници в matching" : "Готови за matching", value: fmt(s.participantsInRun) },
+    { label: "Предложени match-ове", value: run ? fmt(s.proposedMatches) : "—" },
+    { label: "Липсва информация", value: fmt(s.waiting) },
+    { label: "Одобрени", value: run ? fmt(sent ? sent.sent : s.approved) : "—" },
   ];
   return (
     <div className="panel overflow-hidden">
@@ -45,14 +48,15 @@ export function MatchingOverview() {
           <div className="eyebrow text-gold">Събитие</div>
           <h2 className="mt-1 font-display text-[clamp(1.875rem,8vw,2.25rem)] leading-tight text-plum">{currentEvent.name}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <StatusPill tone="wine">{s.status}</StatusPill>
+            <StatusPill tone="wine">{status.label}</StatusPill>
             <span className="text-xs text-muted-foreground">
-              Доставчик <span className="font-medium text-foreground">{s.provider}</span> · последно изпълнение {s.lastRun}
+              Доставчик <span className="font-medium text-foreground">{s.provider}</span> ·{" "}
+              {run ? `последно изпълнение ${run.at.toLowerCase()}` : "matching още не е стартиран"}
             </span>
           </div>
         </div>
         <div className="grid w-full gap-2 min-[400px]:grid-cols-2 sm:flex sm:w-auto">
-          {s.hasResults ? (
+          {run ? (
             <>
               <Button variant="outline" className="h-11 sm:order-1 sm:h-9" onClick={() => setRerun(true)}>
                 <RotateCcw /> Пусни matching отново
@@ -62,7 +66,15 @@ export function MatchingOverview() {
               </Button>
             </>
           ) : (
-            <Button className="h-11 sm:h-9" onClick={() => toast("Стартирането е само в прототипа")}>
+            <Button
+              className="h-11 sm:h-9"
+              onClick={() => {
+                startMatchingRun();
+                toast(`Matching е стартиран за ${fmt(s.participantsInRun)} участници`, {
+                  description: `Прототип — ${activeMatchingProvider.name} не е извикан; показват се примерни резултати.`,
+                });
+              }}
+            >
               Стартирай matching
             </Button>
           )}
@@ -136,17 +148,19 @@ export function MatchingAudit() {
 export function MatchingSummaryCard() {
   const s = matchingSummary;
   const sent = useMatchSend();
+  const run = useMatchingRun();
+  const status = matchingLabel[useMatchingStatus(currentEvent)];
   return (
     <div className="panel flex h-full flex-col p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl text-plum">Matching</h2>
-        <StatusPill tone="wine">{s.status}</StatusPill>
+        <StatusPill tone="wine">{status.label}</StatusPill>
       </div>
-      <p className="mt-0.5 text-xs text-muted-foreground">{s.provider} · {s.lastRun}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{s.provider} · {run ? run.at : "още не е стартиран"}</p>
       <dl className="mt-4 space-y-3">
-        <Row label="Участници в matching" value={fmt(s.participantsInRun)} />
-        <Row label="Предложени match-ове" value={fmt(s.proposedMatches)} />
-        <Row label="Чакат преглед" value={fmt(s.waiting)} />
+        <Row label={run ? "Участници в matching" : "Готови за matching"} value={fmt(s.participantsInRun)} />
+        <Row label="Предложени match-ове" value={run ? fmt(s.proposedMatches) : "—"} />
+        <Row label="Липсва информация" value={fmt(s.waiting)} />
         <Row label="Изпратени match имейли" value={fmt(sent ? sent.sent : comms.matchEmailSent)} />
       </dl>
       <div className="mt-auto pt-4">
@@ -169,12 +183,13 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export function MatchingReadiness() {
   const sent = useMatchSend();
+  const run = useMatchingRun();
   const total = eventStats.registrations;
   const rows: { label: string; value: string; tone?: string | undefined }[] = [
     { label: "Валидни въпросници", value: `${fmt(eventStats.validQuestionnaires)} / ${fmt(total)}` },
     { label: "Готови за matching", value: fmt(eventStats.matchReady), tone: "text-wine" },
-    { label: "Matching завършен", value: matchingSummary.hasResults ? "Да" : "Не", tone: matchingSummary.hasResults ? "text-success" : undefined },
-    { label: "Чакат преглед от организатор", value: fmt(eventStats.matchReview), tone: "text-warning" },
+    { label: "Matching завършен", value: run ? "Да" : "Не", tone: run ? "text-success" : undefined },
+    { label: "Липсва информация за matching", value: fmt(eventStats.matchReview), tone: "text-warning" },
     { label: "Готови match имейли", value: fmt(comms.matchEmailReady) },
     { label: "Изпратени match имейли", value: fmt(sent ? sent.sent : comms.matchEmailSent) },
   ];
