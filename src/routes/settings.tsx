@@ -42,8 +42,8 @@ function SettingsPage() {
         <div className="panel p-5">
           <h2 className="font-display text-2xl text-plum">Екип</h2>
           <ul className="mt-3 space-y-2 text-sm">
-            <li className="flex justify-between"><span>Десислава</span><span className="text-muted-foreground">Организатор</span></li>
-            <li className="flex justify-between"><span>Ива</span><span className="text-muted-foreground">Организатор</span></li>
+            <li className="flex justify-between"><span>Анелия</span><span className="text-muted-foreground">Организатор</span></li>
+            <li className="flex justify-between"><span>Биляна</span><span className="text-muted-foreground">Организатор</span></li>
           </ul>
         </div>
         <div className="panel p-5">
