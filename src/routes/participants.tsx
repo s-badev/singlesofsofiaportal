@@ -26,10 +26,10 @@ function ParticipantsPage() {
         description="Реални хора, внимателно подбрани. Кликнете на ред, за да прегледате регистрацията."
         actions={
           <div className="flex flex-wrap gap-2">
-            <StatusPill tone="success">{eventStats.valid} валидни</StatusPill>
+            <StatusPill tone="success">{eventStats.confirmed} потвърдени</StatusPill>
             <StatusPill tone="warning">{eventStats.needsReview} за преглед</StatusPill>
             <StatusPill tone="neutral">
-              {eventStats.women} жени · {eventStats.men} мъже
+              Регистрирани: {eventStats.women} жени · {eventStats.men} мъже
             </StatusPill>
           </div>
         }

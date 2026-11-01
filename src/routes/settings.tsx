@@ -2,42 +2,106 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader } from "@/components/portal/AppShell";
 import { StatusPill } from "@/components/portal/StatusPill";
+import {
+  FOLLOW_UP_SEND_AT,
+  REMINDER_SEND_AT,
+  activeMatchingProvider,
+  currentEvent,
+  integrations,
+  matchingProviders,
+  type Integration,
+} from "@/lib/mock-data";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { title: "Настройки — Singles of Sofia Organizer Portal" },
-      { name: "description", content: "Интеграции, екип и настройки по подразбиране за събитията." },
+      { name: "description", content: "Интеграции, доставчик на matching, екип и настройки по подразбиране за събитията." },
       { property: "og:title", content: "Настройки — Singles of Sofia Organizer Portal" },
-      { property: "og:description", content: "Интеграции, екип и настройки по подразбиране за събитията." },
+      { property: "og:description", content: "Интеграции, доставчик на matching, екип и настройки по подразбиране за събитията." },
     ],
   }),
   component: SettingsPage,
 });
 
-const integrations = [
-  { name: "Tally", role: "Регистрации и въпросник" },
-  { name: "Google Sheets", role: "Оперативни данни за участниците" },
-  { name: "n8n", role: "Автоматизирана комуникация" },
-  { name: "Matching Engine", role: "Детерминистичен matching" },
-  { name: "Organizer Projection", role: "Безопасни резултати за организатора" },
-];
+function IntegrationRow({ i }: { i: Integration }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4">
+      <div className="min-w-0">
+        <div className="font-display text-xl text-plum">{i.name}</div>
+        <div className="text-xs text-muted-foreground">{i.role}</div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {i.note && <StatusPill tone="wine">{i.note}</StatusPill>}
+        {i.state === "connected" ? (
+          <StatusPill tone="success">Свързано</StatusPill>
+        ) : (
+          <StatusPill tone="neutral">Бъдеща интеграция · не е свързано</StatusPill>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SettingsPage() {
+  const connected = integrations.filter((i) => i.state === "connected");
+  const future = integrations.filter((i) => i.state === "future");
   return (
     <div className="mx-auto max-w-[1100px] space-y-5">
       <PageHeader eyebrow="Портал" title="Настройки" description="Връзките към системите зад всяка вечер." />
-      <div className="panel divide-y divide-border">
-        {integrations.map((i) => (
-          <div key={i.name} className="flex items-center justify-between gap-4 px-5 py-4">
-            <div>
-              <div className="font-display text-xl text-plum">{i.name}</div>
-              <div className="text-xs text-muted-foreground">{i.role}</div>
-            </div>
-            <StatusPill tone="neutral">Не е свързано</StatusPill>
-          </div>
-        ))}
+
+      <div className="panel">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
+          <h2 className="font-display text-2xl text-plum">Интеграции</h2>
+          <span className="text-xs text-muted-foreground">Примерна интеграция · прототип, без реални връзки</span>
+        </div>
+        <div className="divide-y divide-border">
+          {connected.map((i) => (
+            <IntegrationRow key={i.name} i={i} />
+          ))}
+        </div>
+        <div className="eyebrow border-t border-border bg-muted/40 px-5 py-2.5 text-muted-foreground">Бъдещи интеграции</div>
+        <div className="divide-y divide-border border-t border-border">
+          {future.map((i) => (
+            <IntegrationRow key={i.name} i={i} />
+          ))}
+        </div>
       </div>
+
+      <div className="panel">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="font-display text-2xl text-plum">Matching конфигурация</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Доставчикът може да бъде сменен по-късно — таблото, matching и резултатите следват избрания доставчик.
+          </p>
+        </div>
+        <dl className="divide-y divide-border text-sm">
+          <div className="flex flex-wrap justify-between gap-2 px-5 py-3">
+            <dt className="text-muted-foreground">Доставчик на matching</dt>
+            <dd className="font-medium">{activeMatchingProvider.name}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 px-5 py-3">
+            <dt className="text-muted-foreground">Статус</dt>
+            <dd><StatusPill tone="success">Текущ</StatusPill></dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 px-5 py-3">
+            <dt className="text-muted-foreground">Формат на резултата</dt>
+            <dd className="text-right">{activeMatchingProvider.resultFormat}</dd>
+          </div>
+          {matchingProviders
+            .filter((p) => p.status === "future")
+            .map((p) => (
+              <div key={p.id} className="flex flex-wrap justify-between gap-2 px-5 py-3">
+                <dt className="text-muted-foreground">Бъдеща опция</dt>
+                <dd className="text-right">
+                  <div className="font-medium">{p.name}</div>
+                  <div className="text-xs text-muted-foreground">{p.resultFormat}</div>
+                </dd>
+              </div>
+            ))}
+        </dl>
+      </div>
+
       <div className="grid gap-5 md:grid-cols-2">
         <div className="panel p-5">
           <h2 className="font-display text-2xl text-plum">Екип</h2>
@@ -49,12 +113,22 @@ function SettingsPage() {
         <div className="panel p-5">
           <h2 className="font-display text-2xl text-plum">По подразбиране</h2>
           <dl className="mt-3 space-y-2 text-sm">
-            <div className="flex justify-between"><dt>Top N съвпадения</dt><dd className="font-mono">3</dd></div>
+            <div className="flex justify-between"><dt>Top N съвпадения</dt><dd className="tabular-nums">{currentEvent.topN}</dd></div>
             <div className="flex justify-between"><dt>Напомняне</dt><dd>3 дни преди</dd></div>
             <div className="flex justify-between"><dt>Благодарност</dt><dd>1 ден след</dd></div>
             <div className="flex justify-between"><dt>Match имейли</dt><dd className="text-wine">Само ръчно</dd></div>
           </dl>
         </div>
+      </div>
+
+      <div className="panel p-5">
+        <h2 className="font-display text-2xl text-plum">Текущо събитие</h2>
+        <dl className="mt-3 space-y-2 text-sm">
+          <div className="flex flex-wrap justify-between gap-2"><dt>Събитие</dt><dd>{currentEvent.name}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Event ID</dt><dd className="font-mono text-wine">{currentEvent.id}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Напомняне</dt><dd className="tabular-nums">{REMINDER_SEND_AT}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Последваща връзка</dt><dd className="tabular-nums">{FOLLOW_UP_SEND_AT}</dd></div>
+        </dl>
       </div>
     </div>
   );
