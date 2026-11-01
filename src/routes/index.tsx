@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import {
   FOLLOW_UP_SEND_AT,
   REMINDER_SEND_AT,
+  activeMatchingProvider,
   activity,
   communicationLabel,
   comms,
@@ -32,7 +33,7 @@ import {
   eventStatusLabel,
   matchingLabel,
 } from "@/lib/mock-data";
-import { useMatchSend } from "@/lib/prototype-state";
+import { useMatchSend, useMatchingRun, useMatchingStatus } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -51,6 +52,11 @@ function Dashboard() {
   const e = currentEvent;
   const status = eventStatusLabel[deriveEventStatus(e)];
   const matchSend = useMatchSend();
+  const run = useMatchingRun();
+  const matchingStatus = useMatchingStatus(e);
+  const feed = run
+    ? [{ time: "Сега", text: "Matching е стартиран", meta: `${activeMatchingProvider.name} · ${eventStats.matchReady} участници · прототип`, tone: "wine" as const }, ...activity]
+    : activity;
   return (
     <div className="mx-auto max-w-[1320px] space-y-6">
       {/* Hero */}
