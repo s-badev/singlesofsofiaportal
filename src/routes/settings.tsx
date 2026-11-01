@@ -32,11 +32,16 @@ function IntegrationRow({ i }: { i: Integration }) {
         <div className="text-xs text-muted-foreground">{i.role}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {i.note && <StatusPill tone="wine">{i.note}</StatusPill>}
         {i.state === "connected" ? (
-          <StatusPill tone="success">Свързано</StatusPill>
+          <>
+            <StatusPill tone="success">Свързано</StatusPill>
+            <span className="text-xs text-muted-foreground">{i.note ?? "Примерна интеграция"}</span>
+          </>
         ) : (
-          <StatusPill tone="neutral">Бъдеща интеграция · не е свързано</StatusPill>
+          <>
+            <StatusPill tone="neutral">Не е свързано</StatusPill>
+            <span className="text-xs text-muted-foreground">Бъдеща интеграция</span>
+          </>
         )}
       </div>
     </div>
@@ -92,10 +97,13 @@ function SettingsPage() {
             .filter((p) => p.status === "future")
             .map((p) => (
               <div key={p.id} className="flex flex-wrap justify-between gap-2 px-5 py-3">
-                <dt className="text-muted-foreground">Бъдеща опция</dt>
+                <dt className="text-muted-foreground">Бъдещ доставчик</dt>
                 <dd className="text-right">
                   <div className="font-medium">{p.name}</div>
-                  <div className="text-xs text-muted-foreground">{p.resultFormat}</div>
+                  <div className="mt-1 flex flex-wrap justify-end gap-2">
+                    <StatusPill tone="neutral">Бъдеща интеграция</StatusPill>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">{p.resultFormat}</div>
                 </dd>
               </div>
             ))}

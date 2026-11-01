@@ -18,6 +18,7 @@ import {
   matchingLabel,
   type PortalEvent,
 } from "@/lib/mock-data";
+import { useMatchingStatus } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/events/")({
@@ -107,6 +108,7 @@ function EventsPage() {
 function EventRow({ e }: { e: PortalEvent }) {
   const status = eventStatusLabel[deriveEventStatus(e)];
   const past = isPastEvent(e);
+  const matching = useMatchingStatus(e);
   const noAges = e.womenAgeMin === null && e.menAgeMin === null;
   const noCapacity = e.women === null && e.womenCapacity === null && e.men === null && e.menCapacity === null;
   return (
@@ -157,7 +159,7 @@ function EventRow({ e }: { e: PortalEvent }) {
       <div className="flex flex-col items-start gap-1.5 md:items-end">
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
         <StatusPill tone={e.matchingEnabled ? "wine" : "neutral"}>
-          {e.matchingEnabled ? `Matching · ${matchingLabel[e.matching].label}` : "Без matching"}
+          {e.matchingEnabled ? `Matching · ${matchingLabel[matching].label}` : "Без matching"}
         </StatusPill>
         <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
       </div>

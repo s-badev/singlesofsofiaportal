@@ -1,3 +1,4 @@
+import { useMatchingStatus } from "@/lib/prototype-state";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
@@ -60,6 +61,7 @@ function EventDetail() {
   const { event: e } = Route.useLoaderData();
   const isCurrent = e.id === currentEvent.id;
   const status = eventStatusLabel[deriveEventStatus(e)];
+  const matching = useMatchingStatus(e);
   const missing = missingText(e);
 
   const info: [string, string, boolean?][] = [
@@ -119,8 +121,8 @@ function EventDetail() {
           <div className="mt-3 flex flex-wrap gap-2">
             <StatusPill tone={status.tone}>{status.label}</StatusPill>
             <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
-            <StatusPill tone={e.matchingEnabled ? matchingLabel[e.matching].tone : "neutral"}>
-              {e.matchingEnabled ? matchingLabel[e.matching].label : "Без matching"}
+            <StatusPill tone={e.matchingEnabled ? matchingLabel[matching].tone : "neutral"}>
+              {e.matchingEnabled ? matchingLabel[matching].label : "Без matching"}
             </StatusPill>
           </div>
         </div>

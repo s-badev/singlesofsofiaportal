@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-import { comms } from "./mock-data";
+import { comms, currentEvent, type MatchingStatus, type PortalEvent } from "./mock-data";
 
 export interface MatchSendResult {
   sent: number;
@@ -31,4 +31,35 @@ export function useMatchSend() {
     () => matchSend,
     () => null,
   );
+}
+
+/* Matching run — the current event has not been matched yet; organizers start it manually. */
+export interface MatchingRun {
+  at: string;
+}
+
+let matchingRun: MatchingRun | null = null;
+
+export function startMatchingRun(): MatchingRun {
+  matchingRun = { at: "Току-що" };
+  listeners.forEach((l) => l());
+  return matchingRun;
+}
+
+export function useMatchingRun() {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => matchingRun,
+    () => null,
+  );
+}
+
+/** Matching status for an event, reflecting a prototype run of the current event. */
+export function useMatchingStatus(e: PortalEvent): MatchingStatus {
+  const run = useMatchingRun();
+  if (e.id === currentEvent.id && e.matching === "ready_to_start" && run) return "ready_for_review";
+  return e.matching;
 }
