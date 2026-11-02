@@ -1,4 +1,4 @@
-import { AlertTriangle, Ban, Check, Clock, Hand, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, Check, Clock, Hand, Search, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { REMINDER_SEND_AT, currentEvent, participants as allParticipants, type Participant } from "@/lib/mock-data";
 import { useMatchSend } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
