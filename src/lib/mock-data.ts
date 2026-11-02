@@ -122,6 +122,8 @@ export const events: PortalEvent[] = [
     id: "SOS-2026-11-TOC2",
     name: "The Taste of Connection 2",
     date: "2026-11-05",
+    time: "19:30",
+    venue: "Osteria Tartufo - Budapest",
     image: pasta,
     matchingEnabled: true,
     matching: "ready_to_start",
