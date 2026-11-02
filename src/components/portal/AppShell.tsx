@@ -159,7 +159,8 @@ function PhoneMenu() {
           </SheetClose>
         </div>
         <SheetDescription className="sr-only">Основна навигация на портала</SheetDescription>
-        <nav aria-label="Основна навигация" className="flex flex-col gap-1 overflow-y-auto p-3">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+        <nav aria-label="Основна навигация" className="flex flex-col gap-1 p-3">
           {nav.map((item) => (
             <Link
               key={item.to}
@@ -173,9 +174,19 @@ function PhoneMenu() {
             </Link>
           ))}
         </nav>
-        <div className="mt-auto px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="mt-auto px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <div className="mb-4 hairline opacity-30" />
-          <p className="font-display text-[15px] italic text-sidebar-foreground/70">Срещни любовта на живо</p>
+          <p className="font-display text-[15px] italic leading-snug text-sidebar-foreground/70">Срещни любовта на живо</p>
+          <div className="mt-4 flex items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-accent">
+              <img src="/favicon.png" alt="Singles of Sofia" width={64} height={64} className="size-5 object-contain" />
+            </div>
+            <div className="text-[12px] leading-tight">
+              <div className="text-sidebar-accent-foreground">Анелия & Биляна</div>
+              <div className="text-sidebar-foreground/50">Организатори</div>
+            </div>
+          </div>
+        </div>
         </div>
       </SheetContent>
     </Sheet>
