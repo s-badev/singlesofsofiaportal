@@ -133,6 +133,8 @@ function SettingsPage() {
         <h2 className="font-display text-2xl text-plum">Текущо събитие</h2>
         <dl className="mt-3 space-y-2 text-sm">
           <div className="flex flex-wrap justify-between gap-2"><dt>Събитие</dt><dd>{currentEvent.name}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Дата и час</dt><dd className="tabular-nums">{currentEvent.dateLabel}{currentEvent.time ? ` · ${currentEvent.time}` : ""}</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Локация</dt><dd>{currentEvent.venue ? `${currentEvent.venue} · ${currentEvent.city}` : currentEvent.city}</dd></div>
           <div className="flex flex-wrap justify-between gap-2"><dt>Event ID</dt><dd className="font-mono text-wine">{currentEvent.id}</dd></div>
           <div className="flex flex-wrap justify-between gap-2"><dt>Напомняне</dt><dd className="tabular-nums">{REMINDER_SEND_AT}</dd></div>
           <div className="flex flex-wrap justify-between gap-2"><dt>Последваща връзка</dt><dd className="tabular-nums">{FOLLOW_UP_SEND_AT}</dd></div>
