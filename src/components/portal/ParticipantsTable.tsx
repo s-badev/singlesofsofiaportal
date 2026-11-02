@@ -1,4 +1,4 @@
-import { AlertTriangle, Ban, Check, Clock, Hand, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, Check, Clock, Hand, Search, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { REMINDER_SEND_AT, currentEvent, participants as allParticipants, type Participant } from "@/lib/mock-data";
 import { useMatchSend } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
@@ -282,8 +282,19 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
       </div>
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent className="w-full overflow-y-auto bg-card sm:max-w-md">
-          {open && <ParticipantDrawer p={open} decision={decisions[open.id]} onDecide={(d) => decide(open, d)} />}
+        {/* Phones (≤430px): full-screen sheet with sticky back bar; larger screens keep the side drawer. */}
+        <SheetContent className="w-full overflow-y-auto overscroll-contain bg-card max-[431px]:h-[100dvh] max-[431px]:max-w-none max-[431px]:border-l-0 max-[431px]:p-0 max-[431px]:[&>button:first-child]:hidden sm:max-w-md">
+          <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-card/95 px-2 backdrop-blur min-[431px]:hidden">
+            <SheetClose className="flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-wine">
+              <ArrowLeft className="size-4" strokeWidth={1.8} /> Участници
+            </SheetClose>
+            <SheetClose aria-label="Затвори" className="flex size-11 items-center justify-center rounded-md text-muted-foreground">
+              <X className="size-5" strokeWidth={1.6} />
+            </SheetClose>
+          </div>
+          <div className="max-[431px]:px-5 max-[431px]:pt-5 max-[431px]:pb-[calc(2rem+env(safe-area-inset-bottom))]">
+            {open && <ParticipantDrawer p={open} decision={decisions[open.id]} onDecide={(d) => decide(open, d)} />}
+          </div>
         </SheetContent>
       </Sheet>
     </div>

@@ -20,3 +20,4 @@
 - Prototype-only interactive state (matching run, match-send result) lives in `src/lib/prototype-state.ts`; pages read matching status via `useMatchingStatus()` so the "ready to start → ready for review" change shows everywhere at once.
 - The event timeline and matching UI follow each event's `matchingEnabled` flag: matching formats show Matching + Match emails, others show the Event step instead.
 - Responsive rule: no page-level horizontal scroll; wide content (nav strip, tables) scrolls inside its own container, and phone layouts switch to vertical/card variants (timeline, participants) instead of shrinking desktop rows.
+- Phones (≤430px, Tailwind `max-[431px]` since v4 max-* is exclusive) use a hamburger drawer for navigation and a full-screen participant sheet; tablets keep the scrolling nav strip and side drawer.

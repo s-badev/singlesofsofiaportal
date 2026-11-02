@@ -15,6 +15,12 @@ describe("date-aware event status", () => {
     expect(deriveEventStatus(currentEvent)).toBe("upcoming");
   });
 
+  it("has the confirmed time and venue for The Taste of Connection 2", () => {
+    expect(currentEvent.time).toBe("19:30");
+    expect(currentEvent.venue).toBe("Osteria Tartufo - Budapest");
+    expect(currentEvent.city).toBe("София");
+  });
+
   it("marks a past event within 30 days as completed", () => {
     expect(deriveEventStatus(at("2026-10-29"), "2026-11-01")).toBe("completed");
   });
