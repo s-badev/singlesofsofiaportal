@@ -109,14 +109,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search className="size-4" strokeWidth={1.6} />
               <span>Търсене на участник, събитие…</span>
             </div>
-            <div className="ml-auto flex items-center gap-3 max-[430px]:gap-2">
+            <div className="ml-auto flex items-center gap-3 max-[431px]:gap-2">
               <span className="hidden text-xs text-muted-foreground sm:inline">
                 Прототип · примерни данни
               </span>
               <button
                 type="button"
                 aria-label="Известия"
-                className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:text-foreground max-[430px]:size-11"
+                className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:text-foreground max-[431px]:size-11"
               >
                 <Bell className="size-4" strokeWidth={1.6} />
                 <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-wine" />
@@ -141,7 +141,7 @@ function PhoneMenu() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label="Отвори менюто"
-        className="hidden size-11 items-center justify-center rounded-md border border-border bg-card text-plum max-[430px]:flex"
+        className="hidden size-11 items-center justify-center rounded-md border border-border bg-card text-plum max-[431px]:flex"
       >
         <Menu className="size-5" strokeWidth={1.6} />
       </SheetTrigger>
@@ -194,7 +194,7 @@ function MobileNav() {
     <nav
       ref={ref}
       aria-label="Основна навигация"
-      className="scrollbar-none flex max-w-full gap-1 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:hidden max-[430px]:hidden"
+      className="scrollbar-none flex max-w-full gap-1 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:hidden max-[431px]:hidden"
     >
       {nav.map((item) => (
         <Link

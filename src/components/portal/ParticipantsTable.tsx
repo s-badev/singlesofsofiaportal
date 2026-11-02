@@ -283,7 +283,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
 
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         {/* Phones (≤430px): full-screen sheet with sticky back bar; larger screens keep the side drawer. */}
-        <SheetContent className="w-full overflow-y-auto overscroll-contain bg-card max-[430px]:h-[100dvh] max-[430px]:max-w-none max-[430px]:border-l-0 max-[430px]:p-0 max-[430px]:[&>button:first-child]:hidden sm:max-w-md">
+        <SheetContent className="w-full overflow-y-auto overscroll-contain bg-card max-[431px]:h-[100dvh] max-[431px]:max-w-none max-[431px]:border-l-0 max-[431px]:p-0 max-[431px]:[&>button:first-child]:hidden sm:max-w-md">
           <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-card/95 px-2 backdrop-blur min-[431px]:hidden">
             <SheetClose className="flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-wine">
               <ArrowLeft className="size-4" strokeWidth={1.8} /> Участници
@@ -292,7 +292,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
               <X className="size-5" strokeWidth={1.6} />
             </SheetClose>
           </div>
-          <div className="max-[430px]:px-5 max-[430px]:pt-5 max-[430px]:pb-[calc(2rem+env(safe-area-inset-bottom))]">
+          <div className="max-[431px]:px-5 max-[431px]:pt-5 max-[431px]:pb-[calc(2rem+env(safe-area-inset-bottom))]">
             {open && <ParticipantDrawer p={open} decision={decisions[open.id]} onDecide={(d) => decide(open, d)} />}
           </div>
         </SheetContent>
