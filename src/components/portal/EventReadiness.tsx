@@ -5,11 +5,10 @@ import {
   eventStats,
   placesLeft,
   readinessStages,
-  scheduledComms,
   type PortalEvent,
   type StepState,
 } from "@/lib/mock-data";
-import { usePortalStats } from "@/lib/prototype-state";
+import { usePortalStats, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 const dot: Record<StepState, string> = {
@@ -24,7 +23,7 @@ const dot: Record<StepState, string> = {
 export function EventReadiness({ event = currentEvent }: { event?: PortalEvent }) {
   const st = usePortalStats();
   const s = { ...eventStats, confirmedWomen: st.confirmedWomen, confirmedMen: st.confirmedMen };
-  const rem = scheduledComms.reminder;
+  const rem = useTimeline().scheduledComms.reminder;
   const metrics = [
     { label: "Валидни анкети", value: `${st.valid} / ${s.registrations}`, sub: `${st.registrationReview} регистрации за преглед`, tone: "text-plum" },
     ...(event.matchingEnabled

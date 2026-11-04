@@ -15,8 +15,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { REMINDER_SEND_AT, currentEvent, getParticipant, participants as allParticipants, type Participant } from "@/lib/mock-data";
-import { decideParticipant, usePortalStats, usePrototypeState, type Decision } from "@/lib/prototype-state";
+import { REMINDER_SEND_AT, currentEvent, getParticipant, participantReminder, participants as allParticipants, type Participant } from "@/lib/mock-data";
+import { decideParticipant, usePortalStats, usePrototypeState, useTimeline, type Decision } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -85,9 +85,10 @@ function AttendanceCell({ p }: { p: Participant }) {
   return p.attendance === "confirmed" ? <Ok>Потвърден</Ok> : <Muted icon={Clock}>Чака потвърждение</Muted>;
 }
 function ReminderCell({ p }: { p: Participant }) {
-  if (p.reminder === "failed") return <StatusPill tone="danger">Неуспешно</StatusPill>;
-  if (p.reminder === "sent") return <Ok>Изпратено</Ok>;
-  if (p.reminder === "scheduled") return <Muted icon={Clock}>Планирано</Muted>;
+  const reminder = participantReminder(p, useTimeline().reminderPhase);
+  if (reminder === "failed") return <StatusPill tone="danger">Неуспешно</StatusPill>;
+  if (reminder === "sent") return <Ok>Изпратено</Ok>;
+  if (reminder === "scheduled") return <Muted icon={Clock}>Планирано</Muted>;
   return dash;
 }
 function MatchingCell({ p }: { p: Participant }) {
@@ -338,6 +339,7 @@ function ParticipantDrawer({
   runStarted: boolean;
   onDecide: (d: Decision) => void;
 }) {
+  const { reminderPhase } = useTimeline();
   const partner = approvedPartnerId ? getParticipant(approvedPartnerId) : undefined;
   const approvedMatch =
     p.matching !== "ready" ? "—" : !runStarted ? "Matching не е стартиран" : partner ? `${partner.name} · ${partner.id}` : "Чака одобрение";
@@ -359,7 +361,7 @@ function ParticipantDrawer({
       p.questionnaire === "complete" && p.registration === "valid" ? "Валидна анкета" : label.questionnaire[p.questionnaire],
     ],
     ["Имейл за потвърждение", label.confirmation[p.confirmation]],
-    ["Напомняне", label.reminder[p.reminder]],
+    ["Напомняне", label.reminder[participantReminder(p, reminderPhase)]],
     ["Matching", label.matching[p.matching]],
     ["Одобрен match", approvedMatch],
     ["Match имейл", label.matchEmail[p.matchEmail]],

@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   FOLLOW_UP_AT,
-  PROTOTYPE_NOW,
   REMINDER_AT,
   deriveCommPhase,
-  scheduledComms,
+  getTimeline,
   activeMatchingProvider,
-  automations,
-  communicationStatus,
-  comms,
   eventStats,
   getMatchingProvider,
   getParticipant,
   getTopMatches,
   integrations,
 } from "@/lib/mock-data";
+
+// Fixed test clock — never the machine date.
+const TEST_NOW = "2026-11-04T15:30";
+const { comms, scheduledComms, automations, communicationStatus } = getTimeline(TEST_NOW);
 
 describe("Current event participant fixtures", () => {
   it("has 100 registrations, 96 valid and 4 needing review", () => {
@@ -57,8 +57,8 @@ describe("event readiness", () => {
 });
 
 describe("communication counters agree everywhere", () => {
-  it("shows the reminder (02.11 · 10:00) as sent to 96 people, because the prototype clock is past it", () => {
-    expect(PROTOTYPE_NOW > REMINDER_AT).toBe(true);
+  it("shows the reminder (02.11 · 10:00) as sent to 96 people, because the test clock is past it", () => {
+    expect(TEST_NOW > REMINDER_AT).toBe(true);
     expect(scheduledComms.reminder.label).toBe("Изпратено");
     expect(comms.reminderSent).toBe(96);
     expect(comms.reminderScheduled).toBe(0);

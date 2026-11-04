@@ -1,7 +1,7 @@
 import { Check, Clock, Hand, Sparkles } from "lucide-react";
 
 import { currentEvent, getWorkflow, type PortalEvent, type StepState } from "@/lib/mock-data";
-import { useMatchingStatus } from "@/lib/prototype-state";
+import { useMatchingStatus, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -42,7 +42,8 @@ function StepIcon({ state }: { state: StepState }) {
 
 export function EventTimeline({ event = currentEvent }: { event?: PortalEvent }) {
   const matching = useMatchingStatus(event);
-  const workflow = getWorkflow(event).map((st) =>
+  const { now } = useTimeline();
+  const workflow = getWorkflow(event, now).map((st) =>
     st.title === "Matching" && matching === "ready_for_review" && event.matching === "ready_to_start"
       ? { ...st, status: "Готово за преглед", state: "done" as StepState }
       : st,

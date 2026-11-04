@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/portal/AppShell";
+import { NowProvider, currentNow } from "@/lib/clock";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -70,6 +71,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // Time the page was rendered at; lets the first browser render match the server before switching to the live clock.
+  loader: () => ({ renderedAt: currentNow() }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -115,13 +118,16 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { renderedAt } = Route.useLoaderData();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell>
-        <Outlet />
-      </AppShell>
-      <Toaster position="bottom-right" />
+      <NowProvider renderedAt={renderedAt}>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+        <Toaster position="bottom-right" />
+      </NowProvider>
     </QueryClientProvider>
   );
 }

@@ -15,21 +15,21 @@ import terrace from "@/assets/event-terrace.jpg";
 import retro from "@/assets/event-retro.jpg";
 import cocktail from "@/assets/event-cocktail.jpg";
 
+import { currentNow, todayOf } from "./clock";
+
 export type Tone = "success" | "warning" | "wine" | "gold" | "info" | "neutral" | "danger";
 
 /** Shown wherever a real value is not known yet. Never invent a value instead. */
 export const PENDING = "Очаква информация";
 
-/**
- * The prototype's "today". Statuses are derived from this and the event dates,
- * so swapping it for `new Date()` later makes the whole portal date-aware.
+/*
+ * "Now" comes from the central clock (`./clock`): the real date/time in normal use,
+ * an explicit value in tests. Every date-aware helper takes an optional `now`/`today`.
  */
-export const PROTOTYPE_NOW = "2026-11-04T15:30";
-export const PROTOTYPE_TODAY = PROTOTYPE_NOW.slice(0, 10);
 
-/** Scheduled communication is "sent" once the prototype clock passes its time. One derivation for every page. */
+/** Scheduled communication is "sent" once the clock passes its time (simulated — nothing is sent). One derivation for every page. */
 export type CommPhase = "scheduled" | "sent";
-export function deriveCommPhase(scheduledAt: string, now: string = PROTOTYPE_NOW): CommPhase {
+export function deriveCommPhase(scheduledAt: string, now: string = currentNow()): CommPhase {
   return now >= scheduledAt ? "sent" : "scheduled";
 }
 /** "2026-11-02T10:00" → "02.11 · 10:00" */
@@ -247,7 +247,7 @@ function daysBetween(fromIso: string, toIso: string) {
  */
 export function deriveEventStatus(
   e: Pick<PortalEvent, "date" | "registrationOpensAt" | "registrationDeadline">,
-  today: string = PROTOTYPE_TODAY,
+  today: string = todayOf(currentNow()),
 ): EventStatus {
   if (e.date < today) {
     return daysBetween(e.date, today) > ARCHIVE_AFTER_DAYS ? "archived" : "completed";
@@ -287,13 +287,13 @@ export const communicationLabel: Record<CommunicationStatus, { label: string; to
 };
 
 /** Past events are finished records: a missing optional field is "—", not "still waiting". */
-export function isPastEvent(e: Pick<PortalEvent, "date">, today: string = PROTOTYPE_TODAY) {
+export function isPastEvent(e: Pick<PortalEvent, "date">, today: string = todayOf(currentNow())) {
   return e.date < today;
 }
 
 /** Text for an unknown field: PENDING only while the event is still ahead. */
-export function missingText(e: Pick<PortalEvent, "date">) {
-  return isPastEvent(e) ? "—" : PENDING;
+export function missingText(e: Pick<PortalEvent, "date">, today: string = todayOf(currentNow())) {
+  return isPastEvent(e, today) ? "—" : PENDING;
 }
 
 export const eventTypeLabel: Record<EventType, string> = {
@@ -302,9 +302,12 @@ export const eventTypeLabel: Record<EventType, string> = {
 };
 
 /** "Matching въпросник" value; unknown on a past event → "—", never guessed. */
-export function questionnaireLabel(e: Pick<PortalEvent, "date" | "eventType" | "questionnaireRequired">) {
+export function questionnaireLabel(
+  e: Pick<PortalEvent, "date" | "eventType" | "questionnaireRequired">,
+  today: string = todayOf(currentNow()),
+) {
   if (e.eventType === "non_matching") return "Не се изисква";
-  if (e.questionnaireRequired === null) return missingText(e);
+  if (e.questionnaireRequired === null) return missingText(e, today);
   return e.questionnaireRequired ? "Задължителен" : "Не се изисква";
 }
 
@@ -390,7 +393,7 @@ const incompleteQuestionnaire = new Set(["P034", "P089"]);
 const matchWaiting = new Set(["P012", "P039", "P058", "P097"]);
 const MATCH_WAITING_NOTE = "Липсва задължителна информация за matching";
 
-/** Prototype timestamps — "now" is PROTOTYPE_NOW. */
+/** Prototype timestamps (Sofia time). */
 export const VALIDATED_AT = "31.10 · 18:40";
 export const REVIEW_FLAGGED_AT = "31.10 · 18:40";
 /** Reminder: 3 days before the event. Follow-up: the day after. */
@@ -398,8 +401,6 @@ export const REMINDER_AT = "2026-11-02T10:00";
 export const FOLLOW_UP_AT = "2026-11-06T11:00";
 export const REMINDER_SEND_AT = formatSlot(REMINDER_AT);
 export const FOLLOW_UP_SEND_AT = formatSlot(FOLLOW_UP_AT);
-export const reminderPhase = deriveCommPhase(REMINDER_AT);
-export const followUpPhase = deriveCommPhase(FOLLOW_UP_AT);
 
 function pad(n: number) {
   return n.toString().padStart(3, "0");
@@ -431,7 +432,8 @@ function buildParticipants(): Participant[] {
       organizerStatus: "active",
       questionnaire: incompleteQuestionnaire.has(id) ? "needs_review" : "complete",
       confirmation: valid ? "sent" : "pending",
-      reminder: valid ? (reminderPhase === "sent" ? "sent" : "scheduled") : "none",
+      // Recipients of the reminder; whether it has gone out is date-derived (see participantReminder).
+      reminder: valid ? "scheduled" : "none",
       matching: valid ? (waiting ? "waiting" : "ready") : "none",
       matchEmail: valid && !waiting ? "waiting" : "none",
       lastActivity: !valid
@@ -488,42 +490,53 @@ export const eventStats = {
 
 const count = (pred: (p: Participant) => boolean) => participants.filter(pred).length;
 
-export const comms = {
-  confirmationSent: count((p) => p.confirmation === "sent"),
-  confirmationPending: count((p) => p.confirmation === "pending"),
-  confirmationFailed: count((p) => p.confirmation === "failed"),
-  reminderScheduled: count((p) => p.reminder === "scheduled"),
-  reminderSent: count((p) => p.reminder === "sent"),
-  reminderFailed: count((p) => p.reminder === "failed"),
-  /** Everyone the reminder is for (scheduled + sent + failed). */
-  reminderTotal: count((p) => p.reminder !== "none"),
-  matchEmailReady: count((p) => p.matchEmail === "waiting" || p.matchEmail === "approved"),
-  matchEmailSent: count((p) => p.matchEmail === "sent"),
-  matchEmailFailed: 0,
-  matchEmailHeld: count((p) => p.matching === "waiting"),
-  /** Thank-you goes to everyone with confirmed attendance, the day after the event. */
-  thanksScheduled: followUpPhase === "scheduled" ? count((p) => p.attendance === "confirmed") : 0,
-  thanksSent: followUpPhase === "sent" ? count((p) => p.attendance === "confirmed") : 0,
-  thanksTotal: count((p) => p.attendance === "confirmed"),
-};
+/** A participant's reminder state at `now`: planned recipients count as sent once the slot has passed. */
+export function participantReminder(p: Pick<Participant, "reminder">, phase: CommPhase): Participant["reminder"] {
+  return p.reminder === "scheduled" && phase === "sent" ? "sent" : p.reminder;
+}
 
-/** One date-aware summary per scheduled flow — Dashboard, Automations and the timeline all read this. */
-export const scheduledComms = {
-  reminder: {
-    phase: reminderPhase,
-    at: REMINDER_SEND_AT,
-    total: comms.reminderTotal,
-    sent: comms.reminderSent,
-    ...commPhaseLabel[reminderPhase],
-  },
-  followUp: {
-    phase: followUpPhase,
-    at: FOLLOW_UP_SEND_AT,
-    total: comms.thanksTotal,
-    sent: comms.thanksSent,
-    ...commPhaseLabel[followUpPhase],
-  },
-};
+function buildComms(reminderPhase: CommPhase, followUpPhase: CommPhase) {
+  const reminderRecipients = count((p) => p.reminder === "scheduled");
+  const thanksTotal = count((p) => p.attendance === "confirmed");
+  return {
+    confirmationSent: count((p) => p.confirmation === "sent"),
+    confirmationPending: count((p) => p.confirmation === "pending"),
+    confirmationFailed: count((p) => p.confirmation === "failed"),
+    reminderScheduled: reminderPhase === "scheduled" ? reminderRecipients : 0,
+    reminderSent: reminderPhase === "sent" ? reminderRecipients : 0,
+    reminderFailed: count((p) => p.reminder === "failed"),
+    /** Everyone the reminder is for (scheduled + sent + failed). */
+    reminderTotal: count((p) => p.reminder !== "none"),
+    matchEmailReady: count((p) => p.matchEmail === "waiting" || p.matchEmail === "approved"),
+    matchEmailSent: count((p) => p.matchEmail === "sent"),
+    matchEmailFailed: 0,
+    matchEmailHeld: count((p) => p.matching === "waiting"),
+    /** Thank-you goes to everyone with confirmed attendance, the day after the event. */
+    thanksScheduled: followUpPhase === "scheduled" ? thanksTotal : 0,
+    thanksSent: followUpPhase === "sent" ? thanksTotal : 0,
+    thanksTotal,
+  };
+}
+export type Comms = ReturnType<typeof buildComms>;
+
+function buildScheduledComms(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms) {
+  return {
+    reminder: {
+      phase: reminderPhase,
+      at: REMINDER_SEND_AT,
+      total: comms.reminderTotal,
+      sent: comms.reminderSent,
+      ...commPhaseLabel[reminderPhase],
+    },
+    followUp: {
+      phase: followUpPhase,
+      at: FOLLOW_UP_SEND_AT,
+      total: comms.thanksTotal,
+      sent: comms.thanksSent,
+      ...commPhaseLabel[followUpPhase],
+    },
+  };
+}
 /** "планирани · 02.11 · 10:00" or "изпратени · 02.11 · 10:00" */
 export function commSub(c: { phase: CommPhase; at: string }) {
   return `${c.phase === "sent" ? "изпратени" : "планирани"} · ${c.at}`;
@@ -620,7 +633,9 @@ export interface WorkflowStep {
 }
 
 /** Detailed prototype state for the current event (matching enabled). */
-const currentWorkflow: WorkflowStep[] = [
+function buildCurrentWorkflow(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms): WorkflowStep[] {
+  const scheduledComms = buildScheduledComms(reminderPhase, followUpPhase, comms);
+  return [
   { n: "01", title: "Регистрация", status: "Завършено", state: "done", detail: `${eventStats.registrations} регистрации чрез Tally` },
   { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: `${eventStats.valid} валидни · ${eventStats.needsReview} за преглед` },
   {
@@ -634,6 +649,7 @@ const currentWorkflow: WorkflowStep[] = [
   { n: "05", title: "Match имейли", status: "Нужно е одобрение", state: "manual", detail: "Изпращат се само от организатор" },
   { n: "06", title: "Последваща връзка", status: scheduledComms.followUp.label, state: followUpPhase === "sent" ? "done" : "scheduled", detail: `${FOLLOW_UP_SEND_AT} · благодарност и обратна връзка` },
 ];
+}
 
 /** Steps depend on the format: matching events get Matching + Match emails, others get the Event itself. */
 export function workflowTitles(matchingEnabled: boolean) {
@@ -642,9 +658,9 @@ export function workflowTitles(matchingEnabled: boolean) {
     : ["Регистрация", "Валидиране", "Напомняне", "Събитие", "Последваща връзка"];
 }
 
-export function getWorkflow(e: PortalEvent, today: string = PROTOTYPE_TODAY): WorkflowStep[] {
-  if (e.id === currentEvent.id && e.matchingEnabled) return currentWorkflow;
-  const past = e.date < today;
+export function getWorkflow(e: PortalEvent, now: string = currentNow()): WorkflowStep[] {
+  if (e.id === currentEvent.id && e.matchingEnabled) return getTimeline(now).currentWorkflow;
+  const past = e.date < todayOf(now);
   return workflowTitles(e.matchingEnabled).map((title, i) => ({
     n: String(i + 1).padStart(2, "0"),
     title,
@@ -658,7 +674,7 @@ export function getWorkflow(e: PortalEvent, today: string = PROTOTYPE_TODAY): Wo
 export const readinessStages: { label: string; state: StepState; note: string }[] = [
   { label: "Регистрация", state: "done", note: `${eventStats.registrations} регистрации` },
   { label: "Валидиране", state: "manual", note: `${eventStats.needsReview} за преглед` },
-  { label: "Комуникация", state: "done", note: `${comms.confirmationSent} потвърждения` },
+  { label: "Комуникация", state: "done", note: `${eventStats.confirmationsSent} потвърждения` },
   { label: "Matching", state: "ready", note: `${eventStats.matchReady} готови` },
   { label: "Събитие", state: "scheduled", note: formatDateShort(currentEvent.date) },
   { label: "Последваща връзка", state: "scheduled", note: FOLLOW_UP_SEND_AT.split(" · ")[0]! },
@@ -681,7 +697,9 @@ export interface Automation {
   failed: number | null;
 }
 
-export const automations: Automation[] = [
+function buildAutomations(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms): Automation[] {
+  const scheduledComms = buildScheduledComms(reminderPhase, followUpPhase, comms);
+  return [
   {
     key: "confirmation",
     title: "Потвърждение на регистрация",
@@ -731,8 +749,10 @@ export const automations: Automation[] = [
     failed: null,
   },
 ];
+}
 
-export const communicationStatus = [
+function buildCommunicationStatus(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms) {
+  return [
   {
     key: "confirmation",
     label: "Потвърждение",
@@ -770,6 +790,7 @@ export const communicationStatus = [
     failed: 0,
   },
 ];
+}
 
 export const systemFlow = [
   { label: "Tally", sub: "Регистрации" },
@@ -910,7 +931,8 @@ export interface ActivityEntry {
   tone: Tone;
 }
 
-export const activity: ActivityEntry[] = [
+function buildActivity(reminderPhase: CommPhase, comms: Comms): ActivityEntry[] {
+  return [
   { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
   reminderPhase === "sent"
     ? { time: REMINDER_SEND_AT.split(" · ")[0]!, text: "Напомнянията са изпратени", meta: `${comms.reminderSent} участници · ${REMINDER_SEND_AT} · n8n`, tone: "success" as Tone }
@@ -919,3 +941,35 @@ export const activity: ActivityEntry[] = [
   { time: "31.10", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
   { time: lastRegistered.registeredAt.split(" · ")[0]!, text: "Последна регистрация — местата са запълнени", meta: `${lastRegistered.id} · ${eventStats.women} жени / ${eventStats.men} мъже`, tone: "success" as Tone },
 ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Date-aware snapshot — one derivation for Dashboard, Automations,     */
+/* the event timeline, activity and notifications.                      */
+/* ------------------------------------------------------------------ */
+
+function buildTimeline(now: string) {
+  const reminderPhase = deriveCommPhase(REMINDER_AT, now);
+  const followUpPhase = deriveCommPhase(FOLLOW_UP_AT, now);
+  const comms = buildComms(reminderPhase, followUpPhase);
+  return {
+    now,
+    today: todayOf(now),
+    reminderPhase,
+    followUpPhase,
+    comms,
+    scheduledComms: buildScheduledComms(reminderPhase, followUpPhase, comms),
+    currentWorkflow: buildCurrentWorkflow(reminderPhase, followUpPhase, comms),
+    automations: buildAutomations(reminderPhase, followUpPhase, comms),
+    communicationStatus: buildCommunicationStatus(reminderPhase, followUpPhase, comms),
+    activity: buildActivity(reminderPhase, comms),
+  };
+}
+export type Timeline = ReturnType<typeof buildTimeline>;
+
+let cached: Timeline | null = null;
+/** Statuses at `now` (default: the real current time; tests pass a fixed value). */
+export function getTimeline(now: string = currentNow()): Timeline {
+  if (cached?.now !== now) cached = buildTimeline(now);
+  return cached;
+}

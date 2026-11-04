@@ -5,15 +5,17 @@
  */
 import { useMemo, useSyncExternalStore } from "react";
 
+import { currentNow, timeOf, useNow } from "./clock";
+
 import {
   REMINDER_SEND_AT,
   activeMatchingProvider,
-  comms,
   currentEvent,
   failedEmails,
   getParticipant,
+  getTimeline,
   participants,
-  reminderPhase,
+  type Timeline,
   type ActivityEntry,
   type MatchingStatus,
   type Participant,
@@ -107,8 +109,7 @@ export function usePrototypeState(): PrototypeState {
 /* ------------------------------------------------------------------ */
 
 function clock() {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return timeOf(currentNow());
 }
 
 function log(s: PrototypeState, text: string, meta: string, tone: Tone): ActivityEntry[] {
@@ -285,7 +286,7 @@ export interface ActionItem {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function getActionItems(st: PortalStats): ActionItem[] {
+export function getActionItems(st: PortalStats, t: Timeline = getTimeline()): ActionItem[] {
   const items: ActionItem[] = [];
   if (st.registrationReview > 0)
     items.push({
@@ -346,11 +347,11 @@ export function getActionItems(st: PortalStats): ActionItem[] {
     items.push({ key: "approved", text: `${plural(st.approved, "match е одобрен", "match-а са одобрени")}`, to: "/results", tone: "success", actionable: false });
   if (st.emailsSent > 0)
     items.push({ key: "sent", text: `${plural(st.emailsSent, "match имейл е изпратен", "match имейла са изпратени")}`, sub: "Примерна операция", to: "/automations", tone: "success", actionable: false });
-  if (reminderPhase === "sent")
+  if (t.reminderPhase === "sent")
     items.push({
       key: "reminder",
       text: "Напомнянията са изпратени",
-      sub: `${comms.reminderSent} участници · ${REMINDER_SEND_AT}`,
+      sub: `${t.comms.reminderSent} участници · ${REMINDER_SEND_AT}`,
       to: "/automations",
       tone: "success",
       actionable: false,
@@ -358,7 +359,14 @@ export function getActionItems(st: PortalStats): ActionItem[] {
   return items;
 }
 
+/** Date-aware statuses at the current minute — every page reads this, never its own clock. */
+export function useTimeline(): Timeline {
+  const now = useNow();
+  return useMemo(() => getTimeline(now), [now]);
+}
+
 export function useActionItems() {
   const st = usePortalStats();
-  return useMemo(() => getActionItems(st), [st]);
+  const t = useTimeline();
+  return useMemo(() => getActionItems(st, t), [st, t]);
 }

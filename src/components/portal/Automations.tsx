@@ -4,8 +4,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { automations, communicationStatus, currentEvent, failedEmails } from "@/lib/mock-data";
-import { useMatchSend, usePortalStats } from "@/lib/prototype-state";
+import { currentEvent, failedEmails } from "@/lib/mock-data";
+import { useMatchSend, usePortalStats, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -19,6 +19,7 @@ const icons = {
 export function AutomationCards() {
   const send = useMatchSend();
   const st = usePortalStats();
+  const { automations } = useTimeline();
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {automations.map((base) => {
@@ -82,6 +83,7 @@ export function AutomationCards() {
 export function CommunicationPanels() {
   const [open, setOpen] = useState(false);
   const st = usePortalStats();
+  const { communicationStatus } = useTimeline();
   return (
     <div className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
