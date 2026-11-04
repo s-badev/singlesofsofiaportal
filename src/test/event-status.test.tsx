@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { activity, currentEvent, deriveEventStatus, events, getWorkflow, matchingLabel, readinessStages, workflowTitles } from "@/lib/mock-data";
+import { currentEvent, deriveEventStatus, events, getTimeline, getWorkflow, matchingLabel, readinessStages, workflowTitles } from "@/lib/mock-data";
+
+// Fixed test clock — never the machine date.
+const TEST_NOW = "2026-11-04T15:30";
 
 const at = (date: string, registrationDeadline: string | null = null, registrationOpensAt: string | null = null) => ({
   date,
@@ -12,7 +15,7 @@ describe("date-aware event status", () => {
   it("shows The Taste of Connection 2 (05.11.2026) as upcoming", () => {
     expect(currentEvent.name).toBe("The Taste of Connection 2");
     expect(currentEvent.date).toBe("2026-11-05");
-    expect(deriveEventStatus(currentEvent)).toBe("upcoming");
+    expect(deriveEventStatus(currentEvent, "2026-11-04")).toBe("upcoming");
   });
 
   it("has the confirmed time and venue for The Taste of Connection 2", () => {
@@ -60,7 +63,7 @@ describe("timeline depends on matchingEnabled", () => {
 
   it("uses Event instead of matching steps when matching is disabled", () => {
     const halloween = events.find((e) => e.name.startsWith("The Love Spell"))!;
-    expect(getWorkflow(halloween).map((s) => s.title)).toEqual([
+    expect(getWorkflow(halloween, TEST_NOW).map((s) => s.title)).toEqual([
       "Регистрация", "Валидиране", "Напомняне", "Събитие", "Последваща връзка",
     ]);
   });
@@ -71,6 +74,39 @@ describe("current event matching has not run yet", () => {
     expect(matchingLabel[currentEvent.matching].label).toBe("Готово за стартиране");
     expect(readinessStages.find((s) => s.label === "Matching")?.note).toBe("92 готови");
     expect(readinessStages.find((s) => s.label === "Валидиране")?.note).toBe("4 за преглед");
-    expect(activity.some((a) => a.text.includes("завърши"))).toBe(false);
+    expect(getTimeline(TEST_NOW).activity.some((a) => a.text.includes("завърши"))).toBe(false);
+  });
+});
+
+describe("statuses follow the clock for The Taste of Connection 2 (05.11.2026 · 19:30)", () => {
+  const at = (now: string) => {
+    const t = getTimeline(now);
+    return {
+      event: deriveEventStatus(currentEvent, t.today),
+      reminder: t.scheduledComms.reminder.label,
+      followUp: t.scheduledComms.followUp.label,
+    };
+  };
+
+  it("before the event: Предстоящо, reminder Изпратено, follow-up Планирано", () => {
+    expect(at("2026-11-04T15:30")).toEqual({ event: "upcoming", reminder: "Изпратено", followUp: "Планирано" });
+  });
+
+  it("before the reminder slot (02.11 · 10:00) the reminder is still Планирано", () => {
+    expect(at("2026-11-02T09:59").reminder).toBe("Планирано");
+  });
+
+  it("after the event but before follow-up: Завършено, follow-up Планирано", () => {
+    expect(at("2026-11-06T09:00")).toMatchObject({ event: "completed", followUp: "Планирано" });
+  });
+
+  it("after the follow-up slot (06.11 · 11:00): follow-up Изпратено", () => {
+    expect(at("2026-11-06T11:00").followUp).toBe("Изпратено");
+  });
+
+  it("timeline and automation cards agree with the same clock", () => {
+    const t = getTimeline("2026-11-06T12:00");
+    expect(getWorkflow(currentEvent, t.now).find((s) => s.title === "Последваща връзка")?.status).toBe("Изпратено");
+    expect(t.automations.find((a) => a.key === "thanks")?.status).toBe("Изпратено");
   });
 });
