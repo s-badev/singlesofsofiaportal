@@ -83,6 +83,7 @@ export function AutomationCards() {
 export function CommunicationPanels() {
   const [open, setOpen] = useState(false);
   const st = usePortalStats();
+  const { communicationStatus } = useTimeline();
   return (
     <div className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
@@ -95,7 +96,7 @@ export function CommunicationPanels() {
         </Button>
       </div>
       <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
-        {useTimelineStatus().map((c) => {
+        {communicationStatus.map((c) => {
           const isMatch = c.key === "match";
           const pool = st.runStarted ? st.inRun : st.matchReady;
           const value = isMatch ? `${st.emailsSent} / ${pool}` : c.value;
@@ -161,9 +162,4 @@ export function CommunicationPanels() {
       </Dialog>
     </div>
   );
-}
-
-/** Communication status rows at the current time. */
-function useTimelineStatus() {
-  return useTimeline().communicationStatus;
 }
