@@ -37,7 +37,7 @@ export function EventReadiness({ event = currentEvent }: { event?: PortalEvent }
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-border px-5 py-4 sm:flex sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h2 className="font-display text-2xl text-plum">Готовност за събитието</h2>
-          <span className="text-xs text-muted-foreground">Потвърждения, анкети и етапи</span>
+          <span className="text-xs text-muted-foreground">Готово ли е събитието?</span>
         </div>
         <Link to="/participants" className="shrink-0 text-xs font-medium text-wine hover:underline">
           Участници →
