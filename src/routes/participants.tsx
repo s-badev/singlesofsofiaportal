@@ -15,8 +15,8 @@ interface ParticipantsSearch {
 
 export const Route = createFileRoute("/participants")({
   validateSearch: (s: Record<string, unknown>): ParticipantsSearch => ({
-    ...(typeof s.p === "string" ? { p: s.p } : {}),
-    ...(typeof s.f === "string" && isFilterKey(s.f) ? { f: s.f } : {}),
+    ...(typeof s["p"] === "string" ? { p: s["p"] } : {}),
+    ...(typeof s["f"] === "string" && isFilterKey(s["f"]) ? { f: s["f"] } : {}),
   }),
   head: () => ({
     meta: [

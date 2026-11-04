@@ -17,7 +17,7 @@ const dot: Record<Tone, string> = {
   danger: "bg-destructive",
 };
 
-function ItemLink({ item, onClick, children, className }: { item: ActionItem; onClick?: () => void; children: ReactNode; className?: string }) {
+function ItemLink({ item, onClick, children, className }: { item: ActionItem; onClick?: (() => void) | undefined; children: ReactNode; className?: string }) {
   if (item.to === "/participants")
     return (
       <Link to="/participants" search={item.filter ? { f: item.filter } : {}} onClick={onClick} className={className}>
@@ -31,7 +31,7 @@ function ItemLink({ item, onClick, children, className }: { item: ActionItem; on
   );
 }
 
-export function ActionRow({ item, onClick }: { item: ActionItem; onClick?: () => void }) {
+export function ActionRow({ item, onClick }: { item: ActionItem; onClick?: (() => void) | undefined }) {
   return (
     <li>
       <ItemLink
