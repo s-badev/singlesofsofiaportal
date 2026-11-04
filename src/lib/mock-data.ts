@@ -674,7 +674,7 @@ export function getWorkflow(e: PortalEvent, now: string = currentNow()): Workflo
 export const readinessStages: { label: string; state: StepState; note: string }[] = [
   { label: "Регистрация", state: "done", note: `${eventStats.registrations} регистрации` },
   { label: "Валидиране", state: "manual", note: `${eventStats.needsReview} за преглед` },
-  { label: "Комуникация", state: "done", note: `${comms.confirmationSent} потвърждения` },
+  { label: "Комуникация", state: "done", note: `${eventStats.confirmationsSent} потвърждения` },
   { label: "Matching", state: "ready", note: `${eventStats.matchReady} готови` },
   { label: "Събитие", state: "scheduled", note: formatDateShort(currentEvent.date) },
   { label: "Последваща връзка", state: "scheduled", note: FOLLOW_UP_SEND_AT.split(" · ")[0]! },
