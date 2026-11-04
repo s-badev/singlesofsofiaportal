@@ -4,7 +4,7 @@ import { useId, useMemo, useState, type KeyboardEvent } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { currentEvent, deriveEventStatus, eventStatusLabel } from "@/lib/mock-data";
-import { usePortalStats } from "@/lib/prototype-state";
+import { usePortalStats, useTimeline } from "@/lib/prototype-state";
 import { participantHeadline, searchPortal } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,7 @@ function SearchBox({ variant, onDone }: { variant: "overlay" | "panel"; onDone?:
   const [active, setActive] = useState(0);
   const listId = useId();
   const { view } = usePortalStats();
+  const { today } = useTimeline();
   const navigate = useNavigate();
   const results = useMemo(() => searchPortal(q, view), [q, view]);
   const hits: Hit[] = [
