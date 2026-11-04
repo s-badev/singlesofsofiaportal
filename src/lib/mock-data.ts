@@ -911,11 +911,11 @@ export interface ActivityEntry {
 }
 
 export const activity: ActivityEntry[] = [
+  { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
   reminderPhase === "sent"
     ? { time: REMINDER_SEND_AT.split(" · ")[0]!, text: "Напомнянията са изпратени", meta: `${comms.reminderSent} участници · ${REMINDER_SEND_AT} · n8n`, tone: "success" as Tone }
     : { time: "12:00", text: "Напомнянията са планирани", meta: `${comms.reminderScheduled} участници · изпращане ${REMINDER_SEND_AT} · n8n`, tone: "gold" as Tone },
-  { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
-  { time: "Вчера", text: `${eventStats.matchReady} профила са готови за matching`, meta: `${activeMatchingProvider.name} · още не е стартиран`, tone: "wine" as Tone },
-  { time: "Вчера", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
+  { time: "31.10", text: `${eventStats.matchReady} профила са готови за matching`, meta: `${activeMatchingProvider.name} · още не е стартиран`, tone: "wine" as Tone },
+  { time: "31.10", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
   { time: lastRegistered.registeredAt.split(" · ")[0]!, text: "Последна регистрация — местата са запълнени", meta: `${lastRegistered.id} · ${eventStats.women} жени / ${eventStats.men} мъже`, tone: "success" as Tone },
 ];
