@@ -623,10 +623,16 @@ export interface WorkflowStep {
 const currentWorkflow: WorkflowStep[] = [
   { n: "01", title: "Регистрация", status: "Завършено", state: "done", detail: `${eventStats.registrations} регистрации чрез Tally` },
   { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: `${eventStats.valid} валидни · ${eventStats.needsReview} за преглед` },
-  { n: "03", title: "Напомняне", status: "Планирано", state: "scheduled", detail: `${REMINDER_SEND_AT} · ${comms.reminderScheduled} участници` },
+  {
+    n: "03",
+    title: "Напомняне",
+    status: scheduledComms.reminder.label,
+    state: reminderPhase === "sent" ? "done" : "scheduled",
+    detail: `${REMINDER_SEND_AT} · ${comms.reminderTotal} участници`,
+  },
   { n: "04", title: "Matching", status: "Готово за стартиране", state: "ready", detail: `${eventStats.matchReady} готови · ${activeMatchingProvider.name}` },
   { n: "05", title: "Match имейли", status: "Нужно е одобрение", state: "manual", detail: "Изпращат се само от организатор" },
-  { n: "06", title: "Последваща връзка", status: "Планирано", state: "scheduled", detail: `${FOLLOW_UP_SEND_AT} · благодарност и обратна връзка` },
+  { n: "06", title: "Последваща връзка", status: scheduledComms.followUp.label, state: followUpPhase === "sent" ? "done" : "scheduled", detail: `${FOLLOW_UP_SEND_AT} · благодарност и обратна връзка` },
 ];
 
 /** Steps depend on the format: matching events get Matching + Match emails, others get the Event itself. */
@@ -692,12 +698,12 @@ export const automations: Automation[] = [
     key: "reminder",
     title: "Напомняне за събитието",
     description: "3 дни преди събитието.",
-    status: "Планирано",
-    tone: "gold",
-    lastRun: "Днес, 12:00 (подготовка)",
-    nextRun: REMINDER_SEND_AT,
-    primaryLabel: "Планирани",
-    primary: comms.reminderScheduled,
+    status: scheduledComms.reminder.label,
+    tone: scheduledComms.reminder.tone,
+    lastRun: reminderPhase === "sent" ? REMINDER_SEND_AT : "—",
+    nextRun: reminderPhase === "sent" ? "—" : REMINDER_SEND_AT,
+    primaryLabel: reminderPhase === "sent" ? "Изпратени" : "Планирани",
+    primary: reminderPhase === "sent" ? comms.reminderSent : comms.reminderScheduled,
     failed: comms.reminderFailed,
   },
   {
@@ -716,12 +722,12 @@ export const automations: Automation[] = [
     key: "thanks",
     title: "Благодарност и обратна връзка",
     description: "1 ден след събитието.",
-    status: "Планирано",
-    tone: "gold",
-    lastRun: "—",
-    nextRun: FOLLOW_UP_SEND_AT,
-    primaryLabel: "Планирани",
-    primary: comms.thanksScheduled,
+    status: scheduledComms.followUp.label,
+    tone: scheduledComms.followUp.tone,
+    lastRun: followUpPhase === "sent" ? FOLLOW_UP_SEND_AT : "—",
+    nextRun: followUpPhase === "sent" ? "—" : FOLLOW_UP_SEND_AT,
+    primaryLabel: followUpPhase === "sent" ? "Изпратени" : "Планирани",
+    primary: followUpPhase === "sent" ? comms.thanksSent : comms.thanksScheduled,
     failed: null,
   },
 ];
@@ -739,9 +745,9 @@ export const communicationStatus = [
   {
     key: "reminder",
     label: "Напомняне",
-    value: `${comms.reminderSent} / ${comms.reminderScheduled}`,
-    sub: `изпратени · планирано за ${REMINDER_SEND_AT}`,
-    progress: Math.round((comms.reminderSent / comms.reminderScheduled) * 100),
+    value: `${comms.reminderSent} / ${comms.reminderTotal}`,
+    sub: reminderPhase === "sent" ? `изпратени · ${REMINDER_SEND_AT}` : `изпратени · планирано за ${REMINDER_SEND_AT}`,
+    progress: comms.reminderTotal ? Math.round((comms.reminderSent / comms.reminderTotal) * 100) : 0,
     tone: "gold" as Tone,
     failed: comms.reminderFailed,
   },
@@ -757,9 +763,9 @@ export const communicationStatus = [
   {
     key: "thanks",
     label: "Благодарност",
-    value: `${comms.thanksSent} / ${comms.thanksScheduled}`,
-    sub: `изпратени · планирано за ${FOLLOW_UP_SEND_AT}`,
-    progress: 0,
+    value: `${comms.thanksSent} / ${comms.thanksTotal}`,
+    sub: followUpPhase === "sent" ? `изпратени · ${FOLLOW_UP_SEND_AT}` : `изпратени · планирано за ${FOLLOW_UP_SEND_AT}`,
+    progress: comms.thanksTotal ? Math.round((comms.thanksSent / comms.thanksTotal) * 100) : 0,
     tone: "neutral" as Tone,
     failed: 0,
   },
@@ -897,8 +903,17 @@ export function getTopMatches(participantId: string, provider: MatchingProvider 
 /* Activity (current event, newest first)                               */
 /* ------------------------------------------------------------------ */
 
-export const activity = [
-  { time: "12:00", text: "Напомнянията са планирани", meta: `${comms.reminderScheduled} участници · изпращане ${REMINDER_SEND_AT} · n8n`, tone: "gold" as Tone },
+export interface ActivityEntry {
+  time: string;
+  text: string;
+  meta: string;
+  tone: Tone;
+}
+
+export const activity: ActivityEntry[] = [
+  reminderPhase === "sent"
+    ? { time: REMINDER_SEND_AT.split(" · ")[0]!, text: "Напомнянията са изпратени", meta: `${comms.reminderSent} участници · ${REMINDER_SEND_AT} · n8n`, tone: "success" as Tone }
+    : { time: "12:00", text: "Напомнянията са планирани", meta: `${comms.reminderScheduled} участници · изпращане ${REMINDER_SEND_AT} · n8n`, tone: "gold" as Tone },
   { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
   { time: "Вчера", text: `${eventStats.matchReady} профила са готови за matching`, meta: `${activeMatchingProvider.name} · още не е стартиран`, tone: "wine" as Tone },
   { time: "Вчера", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
