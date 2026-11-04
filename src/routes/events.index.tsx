@@ -61,8 +61,9 @@ const filters: { key: Filter; label: string; test: (e: PortalEvent, today: strin
 
 function EventsPage() {
   const [filter, setFilter] = useState<Filter>("all");
+  const { today } = useTimeline();
   const active = filters.find((f) => f.key === filter)!;
-  const list = events.filter(active.test);
+  const list = events.filter((e) => active.test(e, today));
 
   return (
     <div className="mx-auto max-w-[1320px]">
@@ -90,7 +91,7 @@ function EventsPage() {
             )}
           >
             {f.label}
-            <span className="ml-1.5 opacity-70">{events.filter(f.test).length}</span>
+            <span className="ml-1.5 opacity-70">{events.filter((e) => f.test(e, today)).length}</span>
           </button>
         ))}
       </div>

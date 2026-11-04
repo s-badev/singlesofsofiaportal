@@ -103,7 +103,7 @@ function SearchBox({ variant, onDone }: { variant: "overlay" | "panel"; onDone?:
             <li role="presentation" className="eyebrow border-t border-border px-3 pt-2 pb-1 text-[10px] text-muted-foreground">Събития</li>
           )}
           {results.events.map((e) =>
-            row({ kind: "event", id: e.id }, e.name, `${e.dateLabel} · ${eventStatusLabel[deriveEventStatus(e)].label}`, CalendarDays),
+            row({ kind: "event", id: e.id }, e.name, `${e.dateLabel} · ${eventStatusLabel[deriveEventStatus(e, today)].label}`, CalendarDays),
           )}
         </ul>
       )}

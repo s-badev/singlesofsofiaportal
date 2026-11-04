@@ -22,18 +22,15 @@ import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
 import { AttentionPanel } from "@/components/portal/ActionCenter";
 import {
-  activity,
   commSub,
   communicationLabel,
-  comms,
   currentEvent,
   deriveEventStatus,
   eventStats,
   eventStatusLabel,
   matchingLabel,
-  scheduledComms,
 } from "@/lib/mock-data";
-import { useMatchingRun, useMatchingStatus, usePortalStats, usePrototypeState } from "@/lib/prototype-state";
+import { useMatchingRun, useMatchingStatus, usePortalStats, usePrototypeState, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -50,7 +47,8 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const e = currentEvent;
-  const status = eventStatusLabel[deriveEventStatus(e)];
+  const { today, comms, scheduledComms, activity } = useTimeline();
+  const status = eventStatusLabel[deriveEventStatus(e, today)];
   const run = useMatchingRun();
   const st = usePortalStats();
   const matchingStatus = useMatchingStatus(e);
