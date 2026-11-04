@@ -3,7 +3,6 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
 import { AutomationCards, CommunicationPanels } from "@/components/portal/Automations";
-import { EventReadiness } from "@/components/portal/EventReadiness";
 import { EventTimeline } from "@/components/portal/EventTimeline";
 import { MatchEmailControl } from "@/components/portal/MatchEmailControl";
 import { MatchingAudit, MatchingOverview, MatchingReadiness } from "@/components/portal/MatchingOverview";
@@ -14,7 +13,10 @@ import { SystemFlow } from "@/components/portal/SystemFlow";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   PENDING,
+  activeMatchingProvider,
   ageRange,
+  eventTypeLabel,
+  questionnaireLabel,
   communicationLabel,
   currentEvent,
   dateOrPending,
@@ -72,11 +74,14 @@ function EventDetail() {
     ["Локация", e.venue ?? missing],
     ["Град", e.city],
     ["Статус", status.label],
-    ["Matching", e.matchingEnabled ? "Включен" : "Изключен"],
+    ["Тип събитие", eventTypeLabel[e.eventType]],
+    ["Matching въпросник", questionnaireLabel(e)],
+    ...(e.matchingEnabled
+      ? ([["Matching доставчик", isCurrent ? activeMatchingProvider.name : missing]] as [string, string][])
+      : []),
+    ["Капацитет", capacityText(e, missing)],
     ["Възраст — жени", ageRange(e.womenAgeMin, e.womenAgeMax, missing)],
     ["Възраст — мъже", ageRange(e.menAgeMin, e.menAgeMax, missing)],
-    ["Капацитет — жени", e.womenCapacity !== null ? String(e.womenCapacity) : missing],
-    ["Капацитет — мъже", e.menCapacity !== null ? String(e.menCapacity) : missing],
     ["Tally форма", e.tallyForm ?? missing, !!e.tallyForm],
     ["Google Sheet", e.googleSheet ?? missing],
     ["Краен срок за регистрация", dateOrPending(e.registrationDeadline, missing)],
@@ -161,44 +166,32 @@ function EventDetail() {
             </div>
             <div className="panel p-5">
               <h2 className="font-display text-2xl text-plum">Баланс на групата</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Равен брой жени и мъже — основата на всяка вечер.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Регистрирани, потвърдени и лимит — поотделно за жени и мъже.</p>
               {e.women === null || e.men === null ? (
                 <p className="mt-5 text-sm text-muted-foreground">
                   {isPastEvent(e) ? "Няма въведени данни за регистрациите." : `Регистрации и капацитет: ${PENDING.toLowerCase()}.`}
                 </p>
               ) : (
-                <>
-                  <div className="mt-5 flex items-end justify-between">
-                    <div>
-                      <div className="num text-4xl text-wine">
-                        {e.women}
-                        <span className="text-xl text-muted-foreground"> / {e.womenCapacity ?? "—"}</span>
-                      </div>
-                      <div className="text-xs font-medium text-foreground">Жени · регистрирани / лимит</div>
-                      <div className="text-xs text-muted-foreground">
-                        {currentEventStats(e) ? `${currentEventStats(e)!.women} потвърдени · ` : ""}възраст {ageRange(e.womenAgeMin, e.womenAgeMax, missing)}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="num text-4xl text-gold">
-                        {e.men}
-                        <span className="text-xl text-muted-foreground"> / {e.menCapacity ?? "—"}</span>
-                      </div>
-                      <div className="text-xs font-medium text-foreground">Мъже · регистрирани / лимит</div>
-                      <div className="text-xs text-muted-foreground">
-                        {currentEventStats(e) ? `${currentEventStats(e)!.men} потвърдени · ` : ""}възраст {ageRange(e.menAgeMin, e.menAgeMax, missing)}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div className="bg-wine" style={{ width: `${e.registrations ? (e.women / e.registrations) * 100 : 50}%` }} />
-                    <div className="flex-1 bg-gold" />
-                  </div>
-                </>
+                <div className="mt-4 space-y-4">
+                  <GenderBalance
+                    label="Жени"
+                    registered={e.women}
+                    confirmed={currentEventStats(e)?.women ?? null}
+                    capacity={e.womenCapacity}
+                    bar="bg-wine"
+                  />
+                  <GenderBalance
+                    label="Мъже"
+                    registered={e.men}
+                    confirmed={currentEventStats(e)?.men ?? null}
+                    capacity={e.menCapacity}
+                    bar="bg-gold"
+                  />
+                </div>
               )}
             </div>
           </div>
-          {isCurrent && <EventReadiness event={e} />}
+          {isCurrent && e.matchingEnabled && <ParticipationFlow />}
           <EventTimeline event={e} />
         </TabsContent>
 
@@ -247,6 +240,81 @@ function EventDetail() {
         )}
       </Tabs>
     </div>
+  );
+}
+
+function capacityText(e: PortalEvent, missing: string) {
+  if (e.womenCapacity === null && e.menCapacity === null) return missing;
+  return `${e.womenCapacity ?? "—"} жени / ${e.menCapacity ?? "—"} мъже`;
+}
+
+function GenderBalance({
+  label,
+  registered,
+  confirmed,
+  capacity,
+  bar,
+}: {
+  label: string;
+  registered: number;
+  confirmed: number | null;
+  capacity: number | null;
+  bar: string;
+}) {
+  const rows: [string, string][] = [
+    ["регистрирани", String(registered)],
+    ...(confirmed !== null ? ([["потвърдени", String(confirmed)]] as [string, string][]) : []),
+    ["лимит", capacity !== null ? String(capacity) : "—"],
+  ];
+  const filled = confirmed ?? registered;
+  return (
+    <div>
+      <div className="text-sm font-medium text-foreground">{label}</div>
+      <dl className="mt-1 grid grid-cols-3 gap-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dd className="num text-xl text-plum">{v}</dd>
+            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className={bar} style={{ width: capacity ? `${Math.min(100, (filled / capacity) * 100)}%` : "0%" }} />
+      </div>
+    </div>
+  );
+}
+
+/** Registration, questionnaire, validation, attendance and matching readiness are separate checks. */
+function ParticipationFlow() {
+  const s = eventStats;
+  const steps: [string, number, string][] = [
+    ["Регистрация", s.registrations, "регистрирани"],
+    ["Въпросник", s.questionnairesComplete, "попълнени въпросници"],
+    ["Валидиране", s.validQuestionnaires, `валидни · ${s.needsReview} за преглед`],
+    ["Потвърдено участие", s.confirmed, "потвърдени"],
+    ["Готов за matching", s.matchReady, `готови · ${s.matchReview} чакат преглед`],
+  ];
+  return (
+    <section className="panel min-w-0 overflow-hidden">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border px-5 py-4">
+        <h2 className="font-display text-2xl text-plum">От регистрация до matching</h2>
+        <span className="text-xs text-muted-foreground">Всеки етап е отделна проверка</span>
+      </div>
+      <ol className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-5">
+        {steps.map(([title, value, sub], i) => (
+          <li
+            key={title}
+            className="min-w-0 border-b border-border px-5 py-4 min-[420px]:odd:border-r md:border-b-0 md:border-r md:last:border-r-0"
+          >
+            <div className="font-mono text-[10px] tracking-widest text-gold">0{i + 1}</div>
+            <div className="text-xs font-medium text-foreground">{title}</div>
+            <div className="num mt-1 text-2xl text-plum">{value}</div>
+            <div className="text-[11px] text-muted-foreground">{sub}</div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
