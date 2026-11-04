@@ -490,42 +490,53 @@ export const eventStats = {
 
 const count = (pred: (p: Participant) => boolean) => participants.filter(pred).length;
 
-export const comms = {
-  confirmationSent: count((p) => p.confirmation === "sent"),
-  confirmationPending: count((p) => p.confirmation === "pending"),
-  confirmationFailed: count((p) => p.confirmation === "failed"),
-  reminderScheduled: count((p) => p.reminder === "scheduled"),
-  reminderSent: count((p) => p.reminder === "sent"),
-  reminderFailed: count((p) => p.reminder === "failed"),
-  /** Everyone the reminder is for (scheduled + sent + failed). */
-  reminderTotal: count((p) => p.reminder !== "none"),
-  matchEmailReady: count((p) => p.matchEmail === "waiting" || p.matchEmail === "approved"),
-  matchEmailSent: count((p) => p.matchEmail === "sent"),
-  matchEmailFailed: 0,
-  matchEmailHeld: count((p) => p.matching === "waiting"),
-  /** Thank-you goes to everyone with confirmed attendance, the day after the event. */
-  thanksScheduled: followUpPhase === "scheduled" ? count((p) => p.attendance === "confirmed") : 0,
-  thanksSent: followUpPhase === "sent" ? count((p) => p.attendance === "confirmed") : 0,
-  thanksTotal: count((p) => p.attendance === "confirmed"),
-};
+/** A participant's reminder state at `now`: planned recipients count as sent once the slot has passed. */
+export function participantReminder(p: Pick<Participant, "reminder">, phase: CommPhase): Participant["reminder"] {
+  return p.reminder === "scheduled" && phase === "sent" ? "sent" : p.reminder;
+}
 
-/** One date-aware summary per scheduled flow — Dashboard, Automations and the timeline all read this. */
-export const scheduledComms = {
-  reminder: {
-    phase: reminderPhase,
-    at: REMINDER_SEND_AT,
-    total: comms.reminderTotal,
-    sent: comms.reminderSent,
-    ...commPhaseLabel[reminderPhase],
-  },
-  followUp: {
-    phase: followUpPhase,
-    at: FOLLOW_UP_SEND_AT,
-    total: comms.thanksTotal,
-    sent: comms.thanksSent,
-    ...commPhaseLabel[followUpPhase],
-  },
-};
+function buildComms(reminderPhase: CommPhase, followUpPhase: CommPhase) {
+  const reminderRecipients = count((p) => p.reminder === "scheduled");
+  const thanksTotal = count((p) => p.attendance === "confirmed");
+  return {
+    confirmationSent: count((p) => p.confirmation === "sent"),
+    confirmationPending: count((p) => p.confirmation === "pending"),
+    confirmationFailed: count((p) => p.confirmation === "failed"),
+    reminderScheduled: reminderPhase === "scheduled" ? reminderRecipients : 0,
+    reminderSent: reminderPhase === "sent" ? reminderRecipients : 0,
+    reminderFailed: count((p) => p.reminder === "failed"),
+    /** Everyone the reminder is for (scheduled + sent + failed). */
+    reminderTotal: count((p) => p.reminder !== "none"),
+    matchEmailReady: count((p) => p.matchEmail === "waiting" || p.matchEmail === "approved"),
+    matchEmailSent: count((p) => p.matchEmail === "sent"),
+    matchEmailFailed: 0,
+    matchEmailHeld: count((p) => p.matching === "waiting"),
+    /** Thank-you goes to everyone with confirmed attendance, the day after the event. */
+    thanksScheduled: followUpPhase === "scheduled" ? thanksTotal : 0,
+    thanksSent: followUpPhase === "sent" ? thanksTotal : 0,
+    thanksTotal,
+  };
+}
+export type Comms = ReturnType<typeof buildComms>;
+
+function buildScheduledComms(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms) {
+  return {
+    reminder: {
+      phase: reminderPhase,
+      at: REMINDER_SEND_AT,
+      total: comms.reminderTotal,
+      sent: comms.reminderSent,
+      ...commPhaseLabel[reminderPhase],
+    },
+    followUp: {
+      phase: followUpPhase,
+      at: FOLLOW_UP_SEND_AT,
+      total: comms.thanksTotal,
+      sent: comms.thanksSent,
+      ...commPhaseLabel[followUpPhase],
+    },
+  };
+}
 /** "планирани · 02.11 · 10:00" or "изпратени · 02.11 · 10:00" */
 export function commSub(c: { phase: CommPhase; at: string }) {
   return `${c.phase === "sent" ? "изпратени" : "планирани"} · ${c.at}`;
