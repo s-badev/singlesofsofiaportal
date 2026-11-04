@@ -18,6 +18,7 @@
 - Unknown event fields are `null`; upcoming/active events render the shared `PENDING` text, completed/archived events render "—" or omit the field. Never invent venue, time, ages or capacity.
 - Communication and readiness counters come from one shared object in mock-data (`comms`/`eventStats`); every page reads those instead of local numbers so figures always agree.
 - Prototype-only interactive state (matching run, match-send result) lives in `src/lib/prototype-state.ts`; pages read matching status via `useMatchingStatus()` so the "ready to start → ready for review" change shows everywhere at once.
-- The event timeline and matching UI follow each event's `matchingEnabled` flag: matching formats show Matching + Match emails, others show the Event step instead.
+- The event timeline and matching UI follow each event's `matchingEnabled` flag: matching formats show Matching + Match emails, others show the Event step instead. `eventType` mirrors that flag and `questionnaireRequired` is `null` when unrecorded; show them via `eventTypeLabel`/`questionnaireLabel()` so past unknowns render "—".
+- Participant registration, confirmed attendance, valid questionnaire and matching readiness are separate statuses with separate counters; never merge them into one "valid" label.
 - Responsive rule: no page-level horizontal scroll; wide content (nav strip, tables) scrolls inside its own container, and phone layouts switch to vertical/card variants (timeline, participants) instead of shrinking desktop rows.
 - Phones (≤430px, Tailwind `max-[431px]` since v4 max-* is exclusive) use a hamburger drawer for navigation and a full-screen participant sheet; tablets keep the scrolling nav strip and side drawer.

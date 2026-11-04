@@ -11,7 +11,11 @@ import {
   PROTOTYPE_TODAY,
   ageRange,
   communicationLabel,
+  currentEvent,
   deriveEventStatus,
+  eventStats,
+  eventTypeLabel,
+  questionnaireLabel,
   eventStatusLabel,
   events,
   isPastEvent,
@@ -111,6 +115,7 @@ function EventRow({ e }: { e: PortalEvent }) {
   const matching = useMatchingStatus(e);
   const noAges = e.womenAgeMin === null && e.menAgeMin === null;
   const noCapacity = e.women === null && e.womenCapacity === null && e.men === null && e.menCapacity === null;
+  const isCurrent = e.id === currentEvent.id;
   return (
     <Link
       to="/events/$eventId"
@@ -137,6 +142,9 @@ function EventRow({ e }: { e: PortalEvent }) {
           <span className="inline-flex items-center gap-1">
             <MapPin className="size-3" /> {e.venue ? `${e.venue}, ${e.city}` : past ? e.city : `${e.city} · локация: ${PENDING.toLowerCase()}`}
           </span>
+          {e.matchingEnabled && e.questionnaireRequired !== null && (
+            <span>Въпросник: {questionnaireLabel(e).toLowerCase()}</span>
+          )}
           {!(past && noAges) && (
             <span>
               {noAges
@@ -151,15 +159,15 @@ function EventRow({ e }: { e: PortalEvent }) {
           <span className="hidden md:block" aria-hidden />
         ) : (
           <>
-            <Capacity label="Жени" value={e.women} capacity={e.womenCapacity} />
-            <Capacity label="Мъже" value={e.men} capacity={e.menCapacity} />
+            <Capacity label="Жени" value={e.women} capacity={e.womenCapacity} confirmed={isCurrent ? eventStats.confirmedWomen : null} />
+            <Capacity label="Мъже" value={e.men} capacity={e.menCapacity} confirmed={isCurrent ? eventStats.confirmedMen : null} />
           </>
         )}
       </div>
       <div className="flex flex-col items-start gap-1.5 md:items-end">
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
         <StatusPill tone={e.matchingEnabled ? "wine" : "neutral"}>
-          {e.matchingEnabled ? `Matching · ${matchingLabel[matching].label}` : "Без matching"}
+          {e.matchingEnabled ? `${eventTypeLabel.matching} · ${matchingLabel[matching].label}` : eventTypeLabel.non_matching}
         </StatusPill>
         <StatusPill tone={communicationLabel[e.communication].tone}>Автоматизации · {communicationLabel[e.communication].label.toLowerCase()}</StatusPill>
       </div>
@@ -167,7 +175,17 @@ function EventRow({ e }: { e: PortalEvent }) {
   );
 }
 
-function Capacity({ label, value, capacity }: { label: string; value: number | null; capacity: number | null }) {
+function Capacity({
+  label,
+  value,
+  capacity,
+  confirmed = null,
+}: {
+  label: string;
+  value: number | null;
+  capacity: number | null;
+  confirmed?: number | null;
+}) {
   return (
     <div>
       {value === null && capacity === null ? (
@@ -179,6 +197,7 @@ function Capacity({ label, value, capacity }: { label: string; value: number | n
         </div>
       )}
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      {confirmed !== null && <div className="text-[10px] tabular-nums text-muted-foreground">{confirmed} потвърдени</div>}
     </div>
   );
 }

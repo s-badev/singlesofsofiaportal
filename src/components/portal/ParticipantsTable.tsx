@@ -23,7 +23,7 @@ import { StatusPill } from "./StatusPill";
 const filters = [
   { key: "F", label: "Жени" },
   { key: "M", label: "Мъже" },
-  { key: "valid", label: "Валидни" },
+  { key: "valid", label: "Валидна анкета" },
   { key: "review", label: "За преглед" },
   { key: "ready", label: "Готови за matching" },
   { key: "email", label: "Чака одобрение" },
@@ -78,14 +78,17 @@ function RegCell({ p }: { p: Participant }) {
   if (p.organizerStatus === "excluded") return <StatusPill tone="danger">Изключен</StatusPill>;
   if (p.organizerStatus === "withdrawn") return <StatusPill tone="neutral">Отказал участие</StatusPill>;
   if (p.registration === "needs_review") return <StatusPill tone="warning">За преглед</StatusPill>;
-  return <Ok>Потвърдена</Ok>;
+  return <Ok>Регистриран</Ok>;
 }
 function QuestionnaireCell({ p }: { p: Participant }) {
-  return p.questionnaire === "complete" ? <Ok>Завършен</Ok> : <StatusPill tone="warning">Липсва информация</StatusPill>;
+  if (p.questionnaire !== "complete") return <StatusPill tone="warning">Липсва информация</StatusPill>;
+  return p.registration === "valid" ? <Ok>Валидна анкета</Ok> : <Muted>Попълнен · за преглед</Muted>;
 }
-function ConfirmationCell({ p }: { p: Participant }) {
-  if (p.confirmation === "failed") return <StatusPill tone="danger">Неуспешно</StatusPill>;
-  return p.confirmation === "sent" ? <Ok>Изпратено</Ok> : <Muted icon={Clock}>Чака</Muted>;
+/** Confirmed attendance — separate from registration and from questionnaire validity. */
+function AttendanceCell({ p }: { p: Participant }) {
+  if (p.organizerStatus !== "active") return dash;
+  if (p.confirmation === "failed") return <StatusPill tone="danger">Неуспешен имейл</StatusPill>;
+  return p.attendance === "confirmed" ? <Ok>Потвърден</Ok> : <Muted icon={Clock}>Чака потвърждение</Muted>;
 }
 function ReminderCell({ p }: { p: Participant }) {
   if (p.reminder === "failed") return <StatusPill tone="danger">Неуспешно</StatusPill>;
@@ -94,7 +97,7 @@ function ReminderCell({ p }: { p: Participant }) {
   return dash;
 }
 function MatchingCell({ p }: { p: Participant }) {
-  if (p.matching === "ready") return <Ok>Готов</Ok>;
+  if (p.matching === "ready") return <Ok>Готов за matching</Ok>;
   if (p.matching === "waiting") return <StatusPill tone="warning">За преглед</StatusPill>;
   return dash;
 }
@@ -221,7 +224,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {p.gender === "F" ? "Жена" : "Мъж"} · {p.age} г.
-                  {!needsAttention(p) && <> · {p.matching === "ready" ? "готов за matching" : "потвърдена регистрация"}</>}
+                  {!needsAttention(p) && <> · {p.attendance === "confirmed" ? "потвърден" : "регистриран"}{p.matching === "ready" ? " · готов за matching" : ""}</>}
                 </div>
                 {needsAttention(p) && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
@@ -241,7 +244,7 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
         <table className="w-full min-w-[1080px] text-left text-[13px]">
           <thead>
             <tr className="border-b border-border bg-muted/50 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              {["Участник", "ID", "Пол", "Възраст", "Регистрация", "Въпросник", "Потвърждение", "Напомняне", "Matching", "Match имейл"].map(
+              {["Участник", "ID", "Пол", "Възраст", "Регистрация", "Участие", "Въпросник", "Напомняне", "Matching", "Match имейл"].map(
                 (h) => (
                   <th key={h} className="px-4 py-2.5 font-semibold">
                     {h}
@@ -270,8 +273,8 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
                 <td className="px-4 py-2.5 text-muted-foreground">{p.gender === "F" ? "Жена" : "Мъж"}</td>
                 <td className="px-4 py-2.5 tabular-nums">{p.age}</td>
                 <td className="px-4 py-2.5"><RegCell p={p} /></td>
+                <td className="px-4 py-2.5"><AttendanceCell p={p} /></td>
                 <td className="px-4 py-2.5"><QuestionnaireCell p={p} /></td>
-                <td className="px-4 py-2.5"><ConfirmationCell p={p} /></td>
                 <td className="px-4 py-2.5"><ReminderCell p={p} /></td>
                 <td className="px-4 py-2.5"><MatchingCell p={p} /></td>
                 <td className="px-4 py-2.5"><MatchEmailCell p={p} /></td>
@@ -302,12 +305,12 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
 }
 
 const label = {
-  attendance: { confirmed: "Потвърдена", pending: "Чака" },
-  questionnaire: { complete: "Завършен", needs_review: "За преглед" },
+  attendance: { confirmed: "Потвърден", pending: "Чака потвърждение" },
+  questionnaire: { complete: "Попълнен", needs_review: "За преглед" },
   confirmation: { sent: "Изпратено", pending: "Чака", failed: "Неуспешно" },
   reminder: { scheduled: `Планирано · ${REMINDER_SEND_AT}`, sent: "Изпратено", failed: "Неуспешно", none: "—" },
-  matching: { ready: "Готов", waiting: "Чака преглед", none: "Не се прилага" },
-  matchEmail: { waiting: "Нужно е одобрение", approved: "Одобрено", sent: "Изпратено", none: "—" },
+  matching: { ready: "Готов за matching", waiting: "Чака преглед", none: "Не се прилага" },
+  matchEmail: { waiting: "Чака одобрение", approved: "Одобрено", sent: "Изпратено", none: "—" },
   organizerStatus: { active: "Активен", withdrawn: "Отказал участие", excluded: "Изключен" },
 } as const;
 
@@ -330,8 +333,12 @@ function ParticipantDrawer({
     ["Регистриран", p.registeredAt],
   ];
   const statuses: [string, string][] = [
-    ["Регистрация", label.attendance[p.attendance]],
-    ["Въпросник", label.questionnaire[p.questionnaire]],
+    ["Регистрация", p.registration === "valid" ? "Регистриран" : "За преглед"],
+    ["Участие", label.attendance[p.attendance]],
+    [
+      "Въпросник",
+      p.questionnaire === "complete" && p.registration === "valid" ? "Валидна анкета" : label.questionnaire[p.questionnaire],
+    ],
     ["Имейл за потвърждение", label.confirmation[p.confirmation]],
     ["Напомняне", label.reminder[p.reminder]],
     ["Matching", label.matching[p.matching]],

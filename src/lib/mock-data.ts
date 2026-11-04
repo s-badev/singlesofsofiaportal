@@ -31,6 +31,7 @@ export const ARCHIVE_AFTER_DAYS = 30;
 export type EventStatus = "upcoming" | "registration_open" | "registration_closed" | "completed" | "archived";
 export type MatchingStatus = "not_started" | "ready_to_start" | "ready_for_review" | "approved" | "sent" | "disabled";
 export type CommunicationStatus = "active" | "scheduled" | "completed" | "paused";
+export type EventType = "matching" | "non_matching";
 
 export interface PortalEvent {
   id: string;
@@ -51,6 +52,10 @@ export interface PortalEvent {
   women: number | null;
   men: number | null;
   matchingEnabled: boolean;
+  /** Explicit event type; always mirrors matchingEnabled. */
+  eventType: EventType;
+  /** Matching questionnaire required? null = not recorded (shown as missing). Non-matching events never need it. */
+  questionnaireRequired: boolean | null;
   matching: MatchingStatus;
   communication: CommunicationStatus;
   registrationOpensAt: string | null; // ISO date
@@ -79,7 +84,7 @@ export function formatDateShort(iso: string) {
   return `${d}.${m}.${y}`;
 }
 
-type EventInput = Omit<PortalEvent, "dateLabel">;
+type EventInput = Omit<PortalEvent, "dateLabel" | "eventType">;
 
 /** A real event whose operational details have not been entered yet. */
 function realEvent(
@@ -87,6 +92,7 @@ function realEvent(
     Partial<EventInput>,
 ): PortalEvent {
   const base: EventInput = {
+    questionnaireRequired: e.matchingEnabled ? null : false,
     time: null,
     venue: null,
     city: "София",
@@ -109,7 +115,11 @@ function realEvent(
     topN: 3,
     ...e,
   };
-  return { ...base, dateLabel: formatDateLabel(base.date) };
+  return {
+    ...base,
+    eventType: base.matchingEnabled ? "matching" : "non_matching",
+    dateLabel: formatDateLabel(base.date),
+  };
 }
 
 /*
@@ -126,6 +136,7 @@ export const events: PortalEvent[] = [
     venue: "Osteria Tartufo - Budapest",
     image: pasta,
     matchingEnabled: true,
+    questionnaireRequired: true,
     matching: "ready_to_start",
     communication: "active",
     // Prototype values that drive the participant fixtures below.
@@ -266,6 +277,18 @@ export function isPastEvent(e: Pick<PortalEvent, "date">, today: string = PROTOT
 /** Text for an unknown field: PENDING only while the event is still ahead. */
 export function missingText(e: Pick<PortalEvent, "date">) {
   return isPastEvent(e) ? "—" : PENDING;
+}
+
+export const eventTypeLabel: Record<EventType, string> = {
+  matching: "Matching event",
+  non_matching: "Без matching",
+};
+
+/** "Matching въпросник" value; unknown on a past event → "—", never guessed. */
+export function questionnaireLabel(e: Pick<PortalEvent, "date" | "eventType" | "questionnaireRequired">) {
+  if (e.eventType === "non_matching") return "Не се изисква";
+  if (e.questionnaireRequired === null) return missingText(e);
+  return e.questionnaireRequired ? "Задължителен" : "Не се изисква";
 }
 
 export function ageRange(min: number | null, max: number | null, missing: string = PENDING) {
@@ -431,6 +454,8 @@ export const eventStats = {
   matchReview: participants.filter((p) => p.matching === "waiting").length,
   /** Same people as matchReview: valid profiles missing information required for matching. */
   missingRequired: valid.filter((p) => p.matching !== "ready").length,
+  /** Questionnaires submitted in full (before validation). */
+  questionnairesComplete: participants.filter((p) => p.questionnaire === "complete").length,
   /** Questionnaires that passed validation. */
   validQuestionnaires: valid.length,
 };
