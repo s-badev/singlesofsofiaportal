@@ -233,7 +233,7 @@ export function ParticipantsTable({
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                     <RegCell p={p} />
                     {p.questionnaire === "needs_review" && <QuestionnaireCell p={p} />}
-                    {p.matching === "waiting" && <StatusPill tone="warning">Matching: за преглед</StatusPill>}
+                    {p.matching === "waiting" && <StatusPill tone="warning">Липсва информация за matching</StatusPill>}
                   </div>
                 )}
               </div>
