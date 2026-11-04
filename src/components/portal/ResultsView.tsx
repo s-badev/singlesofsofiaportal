@@ -1,4 +1,4 @@
-import { ArrowDown, Check, Info, Search } from "lucide-react";
+import { ArrowDown, Check, CheckCircle2, Info, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -8,17 +8,15 @@ import {
   getMatchingProvider,
   getParticipant,
   getTopMatches,
-  participants,
   rankLabel,
   type Dimension,
   type MatchingProvider,
   type PairResult,
   type Participant,
 } from "@/lib/mock-data";
+import { approveMatch, usePortalStats, usePrototypeState } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
-
-const valid = participants.filter((p) => p.registration === "valid");
 
 export function ResultsView({
   initialId = "P017",
@@ -31,22 +29,28 @@ export function ResultsView({
   const [gender, setGender] = useState<"all" | "F" | "M">("all");
   const [q, setQ] = useState("");
   const [rank, setRank] = useState(1);
-  const [approved, setApproved] = useState<Record<string, boolean>>({});
+  const [onlyWaiting, setOnlyWaiting] = useState(false);
+  const { approvals, matchSend } = usePrototypeState();
+  const stats = usePortalStats();
   const detailRef = useRef<HTMLDivElement>(null);
+  const sentIds = matchSend?.sentIds ?? [];
 
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return valid.filter(
+    return stats.view.filter(
       (p) =>
+        p.registration === "valid" &&
+        p.organizerStatus === "active" &&
+        (!onlyWaiting || (p.matching === "ready" && !approvals[p.id])) &&
         (gender === "all" || p.gender === gender) &&
         (!query || p.name.toLowerCase().includes(query) || p.id.toLowerCase().includes(query)),
     );
-  }, [gender, q]);
+  }, [gender, q, stats.view, onlyWaiting, approvals]);
 
   const selected = getParticipant(selectedId)!;
   const matches = getTopMatches(selectedId, provider);
   const pair = matches.find((m) => m.rank === rank) ?? matches[0];
-  const pairKey = pair ? `${selectedId}-${pair.partnerId}` : "";
+  const approvedPartner = approvals[selectedId];
   const withScores = provider.capabilities.scores;
 
   return (
@@ -54,6 +58,22 @@ export function ResultsView({
       {/* LEFT — participants */}
       <div className="panel flex max-h-[420px] flex-col overflow-hidden lg:max-h-[760px]">
         <div className="space-y-2 border-b border-border p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+            <span>
+              <span className="num font-semibold text-success">{stats.approved}</span>
+              <span className="text-muted-foreground"> одобрени · </span>
+              <span className="num font-semibold text-wine">{stats.waitingApproval}</span>
+              <span className="text-muted-foreground"> чакат одобрение</span>
+            </span>
+            <button
+              type="button"
+              aria-pressed={onlyWaiting}
+              onClick={() => setOnlyWaiting((v) => !v)}
+              className={cn("rounded px-1.5 py-0.5 font-medium", onlyWaiting ? "bg-wine text-primary-foreground" : "text-wine hover:underline")}
+            >
+              Само чакащи
+            </button>
+          </div>
           <div className="relative">
             <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.6} />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търсене…" className="h-10 pl-9 text-sm lg:h-8" aria-label="Търсене" />
@@ -105,7 +125,12 @@ export function ResultsView({
                   {p.id} · {p.gender === "F" ? "Ж" : "М"} · {p.age}
                 </div>
               </div>
-              {p.matching === "waiting" && <StatusPill tone="warning" dot={false}>За преглед</StatusPill>}
+              {p.matching === "waiting" && <StatusPill tone="warning" dot={false}>Липсва информация</StatusPill>}
+              {sentIds.includes(p.id) ? (
+                <StatusPill tone="success" dot={false}>Изпратено</StatusPill>
+              ) : approvals[p.id] ? (
+                <CheckCircle2 className="size-4 shrink-0 text-success" aria-label="Одобрен match" />
+              ) : null}
             </button>
           ))}
         </div>
@@ -137,7 +162,7 @@ export function ResultsView({
               {matches.map((m) => {
                 const partner = getParticipant(m.partnerId)!;
                 const on = m.rank === pair?.rank;
-                const isApproved = approved[`${selectedId}-${m.partnerId}`];
+                const isApproved = approvedPartner === m.partnerId;
                 return (
                   <li key={m.partnerId}>
                     <button
@@ -152,7 +177,11 @@ export function ResultsView({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="min-w-0 text-base leading-snug font-semibold text-foreground [overflow-wrap:anywhere]">{partner.name}</span>
-                          {isApproved && <Check className="size-4 text-success" />}
+                          {isApproved && (
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success">
+                              <Check className="size-3.5" /> Одобрен
+                            </span>
+                          )}
                         </div>
                         <div className="font-mono text-[11px] text-muted-foreground">
                           {partner.id} · {partner.age} г.
@@ -191,8 +220,10 @@ export function ResultsView({
           b={getParticipant(pair.partnerId)!}
           pair={pair}
           provider={provider}
-          approved={!!approved[pairKey]}
-          onApprove={(v) => setApproved((cur) => ({ ...cur, [pairKey]: v }))}
+          approved={approvedPartner === pair.partnerId}
+          otherApproved={approvedPartner && approvedPartner !== pair.partnerId ? getParticipant(approvedPartner)?.name : undefined}
+          sent={sentIds.includes(selectedId)}
+          onApprove={(v) => approveMatch(selectedId, v ? pair.partnerId : null)}
         />
       )}
     </div>
@@ -228,6 +259,8 @@ function PairDetail({
   pair,
   provider,
   approved,
+  otherApproved,
+  sent,
   onApprove,
 }: {
   a: Participant;
@@ -235,6 +268,8 @@ function PairDetail({
   pair: PairResult;
   provider: MatchingProvider;
   approved: boolean;
+  otherApproved?: string | undefined;
+  sent: boolean;
   onApprove: (v: boolean) => void;
 }) {
   const first = (n: string) => n.split(" ")[0];
@@ -279,10 +314,16 @@ function PairDetail({
       <div className="mt-auto border-t border-border bg-muted/40 px-6 py-4">
         <label className="flex items-center justify-between gap-4">
           <div>
-            <div className="text-sm font-semibold text-foreground">Одобрено за match имейл</div>
-            <div className="text-xs text-muted-foreground">Ръчно решение на организатора</div>
+            <div className="text-sm font-semibold text-foreground">Одобри този match</div>
+            <div className="text-xs text-muted-foreground">
+              {sent
+                ? "Match имейлът вече е изпратен"
+                : otherApproved
+                  ? `Сега е одобрен: ${otherApproved}. Одобряването тук го заменя.`
+                  : "Ръчно решение на организатора · един match на участник"}
+            </div>
           </div>
-          <Switch checked={approved} onCheckedChange={onApprove} aria-label="Одобрено за match имейл" />
+          <Switch checked={approved} disabled={sent} onCheckedChange={onApprove} aria-label="Одобри този match" />
         </label>
       </div>
     </div>

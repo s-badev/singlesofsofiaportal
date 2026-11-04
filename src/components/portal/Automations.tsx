@@ -4,8 +4,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { automations, communicationStatus, comms, currentEvent, failedEmails } from "@/lib/mock-data";
-import { useMatchSend } from "@/lib/prototype-state";
+import { automations, communicationStatus, currentEvent, failedEmails } from "@/lib/mock-data";
+import { useMatchSend, usePortalStats } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -17,13 +17,26 @@ const icons = {
 } as const;
 
 export function AutomationCards() {
-  const sent = useMatchSend();
+  const send = useMatchSend();
+  const st = usePortalStats();
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      {automations.map((a) => {
-        const Icon = icons[a.key] ?? Mail;
-        const manual = a.key === "match";
-        const matchSent = manual && sent;
+      {automations.map((base) => {
+        const Icon = icons[base.key] ?? Mail;
+        const manual = base.key === "match";
+        const a =
+          manual && st.runStarted
+            ? {
+                ...base,
+                status: st.emailsSent > 0 && st.eligibleToSend === 0 && st.waitingApproval === 0 ? "Изпратено" : "Нужно е одобрение",
+                lastRun: send ? send.at : "—",
+                primaryLabel: st.emailsSent > 0 ? "Изпратени" : "Одобрени",
+                primary: st.emailsSent > 0 ? st.emailsSent : st.approved,
+                failed: send ? send.failed : 0,
+              }
+            : manual
+              ? { ...base, primaryLabel: "Одобрени", primary: 0 }
+              : base;
         return (
           <div key={a.key} className={cn("panel flex flex-col p-5", manual && "border-wine/30")}>
             <div className="flex items-start justify-between gap-2">
@@ -35,28 +48,28 @@ export function AutomationCards() {
               >
                 <Icon className="size-4" strokeWidth={1.6} />
               </div>
-              <StatusPill tone={matchSent ? "success" : a.tone}>{matchSent ? "Изпратено" : a.status}</StatusPill>
+              <StatusPill tone={a.status === "Изпратено" ? "success" : a.tone}>{a.status}</StatusPill>
             </div>
             <h3 className="mt-4 font-display text-xl leading-tight text-plum">{a.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">{a.description}</p>
             <dl className="mt-4 space-y-1.5 border-t border-border pt-3 text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">Последно изпълнение</dt>
-                <dd className="text-right font-medium">{matchSent ? sent.at : a.lastRun}</dd>
+                <dd className="text-right font-medium">{a.lastRun}</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">Следващо</dt>
-                <dd className="text-right font-medium">{matchSent ? "—" : a.nextRun}</dd>
+                <dd className="text-right font-medium">{manual && st.runStarted ? `${st.waitingApproval} чакат одобрение` : a.nextRun}</dd>
               </div>
             </dl>
             <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
               <div className="rounded-md bg-muted px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{matchSent ? "Изпратени" : a.primaryLabel}</div>
-                <div className="num text-xl text-plum">{matchSent ? sent.sent : (a.primary ?? "—")}</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{a.primaryLabel}</div>
+                <div className="num text-xl text-plum">{a.primary ?? "—"}</div>
               </div>
               <div className="rounded-md bg-muted px-3 py-2">
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Неуспешни</div>
-                <div className="num text-xl text-plum">{matchSent ? sent.failed : (a.failed ?? "—")}</div>
+                <div className="num text-xl text-plum">{a.failed ?? "—"}</div>
               </div>
             </div>
           </div>
@@ -68,7 +81,7 @@ export function AutomationCards() {
 
 export function CommunicationPanels() {
   const [open, setOpen] = useState(false);
-  const sent = useMatchSend();
+  const st = usePortalStats();
   return (
     <div className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
@@ -82,9 +95,15 @@ export function CommunicationPanels() {
       </div>
       <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
         {communicationStatus.map((c) => {
-          const matchSent = c.key === "match" && sent;
-          const value = matchSent ? `${sent.sent} / ${comms.matchEmailReady}` : c.value;
-          const progress = matchSent ? 100 : c.progress;
+          const isMatch = c.key === "match";
+          const pool = st.runStarted ? st.inRun : st.matchReady;
+          const value = isMatch ? `${st.emailsSent} / ${pool}` : c.value;
+          const sub = isMatch
+            ? st.runStarted
+              ? `изпратени · ${st.approved} одобрени · ${st.waitingApproval} чакат одобрение`
+              : "изпратени · matching още не е стартиран"
+            : c.sub;
+          const progress = isMatch ? (pool ? Math.round((st.emailsSent / pool) * 100) : 0) : c.progress;
           return (
             <div key={c.key} className="px-5 py-4">
               <div className="flex items-center justify-between">
@@ -92,7 +111,7 @@ export function CommunicationPanels() {
                 {c.failed > 0 && <StatusPill tone="danger">{c.failed} неуспешни</StatusPill>}
               </div>
               <div className="num mt-2 text-2xl text-plum">{value}</div>
-              <div className="text-xs text-muted-foreground">{c.sub}</div>
+              <div className="text-xs text-muted-foreground">{sub}</div>
               <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
                 <div
                   className={cn("h-full rounded-full", c.tone === "success" ? "bg-success" : c.tone === "gold" ? "bg-gold" : "bg-wine")}

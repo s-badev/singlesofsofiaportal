@@ -4,11 +4,9 @@ import {
   GitCompareArrows,
   LayoutDashboard,
   ListOrdered,
-  Search,
   Settings,
   Users,
   Workflow,
-  Bell,
   Menu,
   X,
 } from "lucide-react";
@@ -17,6 +15,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import logoAsset from "@/assets/singles-of-sofia-logo.png.asset.json";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { currentEvent } from "@/lib/mock-data";
+import { ActionCenter } from "./ActionCenter";
+import { DesktopSearch, MobileSearchButton } from "./GlobalSearch";
 
 const nav = [
   { to: "/", label: "Табло", icon: LayoutDashboard, exact: true },
@@ -105,22 +105,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/" className="flex items-center lg:hidden" aria-label="Singles of Sofia — към таблото">
               <img src={logoAsset.url} alt="Singles of Sofia" width={626} height={387} className="h-9 w-auto" />
             </Link>
-            <div className="hidden max-w-sm flex-1 items-center gap-2 rounded-md border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground md:flex">
-              <Search className="size-4" strokeWidth={1.6} />
-              <span>Търсене на участник, събитие…</span>
-            </div>
+            <DesktopSearch />
             <div className="ml-auto flex items-center gap-3 max-[431px]:gap-2">
               <span className="hidden text-xs text-muted-foreground sm:inline">
                 Прототип · примерни данни
               </span>
-              <button
-                type="button"
-                aria-label="Известия"
-                className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:text-foreground max-[431px]:size-11"
-              >
-                <Bell className="size-4" strokeWidth={1.6} />
-                <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-wine" />
-              </button>
+              <MobileSearchButton />
+              <ActionCenter />
               <PhoneMenu />
             </div>
           </div>

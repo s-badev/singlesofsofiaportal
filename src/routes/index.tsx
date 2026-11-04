@@ -20,11 +20,10 @@ import { EventTimeline } from "@/components/portal/EventTimeline";
 import { MatchingSummaryCard } from "@/components/portal/MatchingOverview";
 import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
+import { AttentionPanel } from "@/components/portal/ActionCenter";
 import {
-  FOLLOW_UP_SEND_AT,
-  REMINDER_SEND_AT,
-  activeMatchingProvider,
   activity,
+  commSub,
   communicationLabel,
   comms,
   currentEvent,
@@ -32,8 +31,9 @@ import {
   eventStats,
   eventStatusLabel,
   matchingLabel,
+  scheduledComms,
 } from "@/lib/mock-data";
-import { useMatchSend, useMatchingRun, useMatchingStatus } from "@/lib/prototype-state";
+import { useMatchingRun, useMatchingStatus, usePortalStats, usePrototypeState } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -51,12 +51,12 @@ export const Route = createFileRoute("/")({
 function Dashboard() {
   const e = currentEvent;
   const status = eventStatusLabel[deriveEventStatus(e)];
-  const matchSend = useMatchSend();
   const run = useMatchingRun();
+  const st = usePortalStats();
   const matchingStatus = useMatchingStatus(e);
-  const feed = run
-    ? [{ time: "Сега", text: "Matching е стартиран", meta: `${activeMatchingProvider.name} · ${eventStats.matchReady} участници · прототип`, tone: "wine" as const }, ...activity]
-    : activity;
+  const feed = [...usePrototypeState().activity, ...activity].slice(0, 8);
+  const rem = scheduledComms.reminder;
+  const fu = scheduledComms.followUp;
   return (
     <div className="mx-auto max-w-[1320px] space-y-6">
       {/* Hero */}
@@ -112,14 +112,20 @@ function Dashboard() {
       {/* KPIs — what do we have? (readiness below answers "are we ready?") */}
       <section className="grid grid-cols-1 gap-3 min-[300px]:grid-cols-2 md:grid-cols-4 [&>*]:min-w-0">
         <Kpi icon={ClipboardList} label="Регистрации" value={eventStats.registrations} />
-        <Kpi icon={CheckCircle2} label="Валидни профила" value={eventStats.valid} tone="success" />
-        <Kpi icon={AlertCircle} label="За преглед" value={eventStats.needsReview} tone="warning" link />
+        <Kpi icon={CheckCircle2} label="Валидни профила" value={st.valid} tone="success" />
+        <Kpi icon={AlertCircle} label="Регистрации за преглед" value={st.registrationReview} tone="warning" link />
         {e.matchingEnabled ? (
-          <Kpi icon={Sparkles} label="Готови за matching" value={eventStats.matchReady} tone="wine" />
+          run ? (
+            <Kpi icon={Sparkles} label="Одобрени match-ове" value={`${st.approved} / ${st.inRun}`} tone="wine" />
+          ) : (
+            <Kpi icon={Sparkles} label="Готови за matching" value={st.matchReady} tone="wine" />
+          )
         ) : (
-          <Kpi icon={UserCheck} label="Потвърдени" value={eventStats.confirmed} tone="wine" />
+          <Kpi icon={UserCheck} label="Потвърдени" value={st.confirmed} tone="wine" />
         )}
       </section>
+
+      <AttentionPanel />
 
       <EventReadiness event={e} />
 
@@ -136,17 +142,17 @@ function Dashboard() {
           <p className="mt-0.5 text-xs text-muted-foreground">Имейл потоците през n8n</p>
           <ul className="mt-4 divide-y divide-border">
             <CommRow icon={MailCheck} label="Имейли за потвърждение" value={String(comms.confirmationSent)} sub={`изпратени · ${comms.confirmationFailed} неуспешни`} tone="success" />
-            <CommRow icon={CalendarClock} label="Напомняния" value={String(comms.reminderScheduled)} sub={`планирани · ${REMINDER_SEND_AT}`} tone="gold" />
+            <CommRow icon={CalendarClock} label="Напомняния" value={String(rem.total)} sub={commSub(rem)} tone={rem.phase === "sent" ? "success" : "gold"} />
             {e.matchingEnabled && (
               <CommRow
                 icon={Hand}
                 label="Match имейли"
-                value={String(matchSend ? matchSend.sent : comms.matchEmailSent)}
-                sub={matchSend ? `изпратени · ${matchSend.skipped} чакат преглед` : `изпратени · ${comms.matchEmailReady} чакат одобрение`}
+                value={String(st.emailsSent)}
+                sub={run ? `изпратени · ${st.approved} одобрени · ${st.waitingApproval} чакат одобрение` : "изпратени · matching още не е стартиран"}
                 tone="wine"
               />
             )}
-            <CommRow icon={MessageSquareHeart} label="Последваща връзка" value={String(comms.thanksScheduled)} sub={`планирани · ${FOLLOW_UP_SEND_AT}`} tone="neutral" />
+            <CommRow icon={MessageSquareHeart} label="Последваща връзка" value={String(fu.total)} sub={commSub(fu)} tone={fu.phase === "sent" ? "success" : "neutral"} />
           </ul>
         </div>
 
@@ -169,7 +175,7 @@ function Dashboard() {
                 <span
                   className={cn(
                     "relative z-10 mt-1.5 size-2 justify-self-center rounded-full ring-4 ring-card",
-                    a.tone === "success" ? "bg-success" : a.tone === "warning" ? "bg-warning" : a.tone === "gold" ? "bg-gold" : "bg-muted-foreground/40",
+                    a.tone === "success" ? "bg-success" : a.tone === "warning" ? "bg-warning" : a.tone === "gold" ? "bg-gold" : a.tone === "wine" ? "bg-wine" : "bg-muted-foreground/40",
                   )}
                 />
                 <div>
@@ -217,7 +223,7 @@ function Kpi({
     </div>
   );
   return link ? (
-    <Link to="/participants" className="block">
+    <Link to="/participants" search={{ f: "reg-review" }} className="block">
       {inner}
     </Link>
   ) : (

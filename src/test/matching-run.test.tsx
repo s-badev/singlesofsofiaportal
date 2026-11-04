@@ -1,10 +1,11 @@
 import { renderHook, act } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { currentEvent, matchingLabel } from "@/lib/mock-data";
-import { startMatchingRun, useMatchingRun, useMatchingStatus } from "@/lib/prototype-state";
+import { resetPrototypeState, startMatchingRun, useMatchingRun, useMatchingStatus } from "@/lib/prototype-state";
 
 describe("current event matching run", () => {
+  beforeEach(() => resetPrototypeState());
   it("is 'ready to start' until the organizer starts matching, then 'ready for review'", () => {
     const { result } = renderHook(() => ({ run: useMatchingRun(), status: useMatchingStatus(currentEvent) }));
     expect(result.current.run).toBeNull();

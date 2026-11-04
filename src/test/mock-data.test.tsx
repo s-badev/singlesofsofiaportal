@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  FOLLOW_UP_AT,
+  PROTOTYPE_NOW,
+  REMINDER_AT,
+  deriveCommPhase,
+  scheduledComms,
   activeMatchingProvider,
   automations,
   communicationStatus,
@@ -52,17 +57,26 @@ describe("event readiness", () => {
 });
 
 describe("communication counters agree everywhere", () => {
-  it("has the reminder planned for 96 people, none sent or failed before 02.11", () => {
-    expect(comms.reminderScheduled).toBe(96);
-    expect(comms.reminderSent).toBe(0);
+  it("shows the reminder (02.11 · 10:00) as sent to 96 people, because the prototype clock is past it", () => {
+    expect(PROTOTYPE_NOW > REMINDER_AT).toBe(true);
+    expect(scheduledComms.reminder.label).toBe("Изпратено");
+    expect(comms.reminderSent).toBe(96);
+    expect(comms.reminderScheduled).toBe(0);
     expect(comms.reminderFailed).toBe(0);
   });
 
   it("shows the same reminder figures on the automation card and the communication status", () => {
     const card = automations.find((a) => a.key === "reminder")!;
     const status = communicationStatus.find((c) => c.key === "reminder")!;
-    expect(card.primary).toBe(comms.reminderScheduled);
+    expect(card.status).toBe("Изпратено");
+    expect(card.primary).toBe(comms.reminderSent);
+    expect(status.value).toBe("96 / 96");
     expect(card.failed).toBe(status.failed);
+  });
+
+  it("keeps the follow-up (06.11 · 11:00) planned until its time", () => {
+    expect(scheduledComms.followUp.label).toBe("Планирано");
+    expect(deriveCommPhase(FOLLOW_UP_AT, "2026-11-06T11:00")).toBe("sent");
   });
 
   it("has 92 match emails ready and 4 held for review", () => {

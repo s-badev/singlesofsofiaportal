@@ -1,15 +1,15 @@
 import { Link } from "@tanstack/react-router";
 
 import {
-  REMINDER_SEND_AT,
-  comms,
   currentEvent,
   eventStats,
   placesLeft,
   readinessStages,
+  scheduledComms,
   type PortalEvent,
   type StepState,
 } from "@/lib/mock-data";
+import { usePortalStats } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 const dot: Record<StepState, string> = {
@@ -22,15 +22,27 @@ const dot: Record<StepState, string> = {
 
 /** "Are we ready?" — confirmations against limits, questionnaires, matching and reminder. */
 export function EventReadiness({ event = currentEvent }: { event?: PortalEvent }) {
-  const s = eventStats;
+  const st = usePortalStats();
+  const s = { ...eventStats, confirmedWomen: st.confirmedWomen, confirmedMen: st.confirmedMen };
+  const rem = scheduledComms.reminder;
   const metrics = [
-    { label: "Валидни анкети", value: `${s.validQuestionnaires} / ${s.registrations}`, sub: `${s.needsReview} за преглед`, tone: "text-plum" },
+    { label: "Валидни анкети", value: `${st.valid} / ${s.registrations}`, sub: `${st.registrationReview} регистрации за преглед`, tone: "text-plum" },
     ...(event.matchingEnabled
-      ? [{ label: "Готови за matching", value: String(s.matchReady), sub: "още не е стартиран", tone: "text-wine" }]
+      ? [
+          st.runStarted
+            ? { label: "Одобрени match-ове", value: `${st.approved} / ${st.inRun}`, sub: `${st.waitingApproval} чакат одобрение`, tone: "text-wine" }
+            : { label: "Готови за matching", value: String(st.matchReady), sub: "още не е стартиран", tone: "text-wine" },
+        ]
       : []),
-    { label: "Напомняне", value: String(comms.reminderScheduled), sub: `планирани · ${REMINDER_SEND_AT}`, tone: "text-plum" },
+    { label: "Напомняне", value: String(rem.total), sub: `${rem.label.toLowerCase()} · ${rem.at}`, tone: rem.phase === "sent" ? "text-success" : "text-plum" },
   ];
-  const stages = event.matchingEnabled ? readinessStages : readinessStages.filter((r) => r.label !== "Matching");
+  const stages = (event.matchingEnabled ? readinessStages : readinessStages.filter((r) => r.label !== "Matching")).map((r) =>
+    r.label === "Валидиране"
+      ? { ...r, state: (st.registrationReview ? "manual" : "done") as StepState, note: `${st.registrationReview} за преглед` }
+      : r.label === "Matching" && st.runStarted
+        ? { ...r, state: (st.waitingApproval ? "manual" : "done") as StepState, note: `${st.approved} одобрени` }
+        : r,
+  );
 
   return (
     <section className="panel min-w-0 overflow-hidden">

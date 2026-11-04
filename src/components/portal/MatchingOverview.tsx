@@ -17,14 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   activeMatchingProvider,
-  comms,
   currentEvent,
   eventStats,
   matchingAudit,
   matchingLabel,
   matchingSummary,
 } from "@/lib/mock-data";
-import { startMatchingRun, useMatchSend, useMatchingRun, useMatchingStatus } from "@/lib/prototype-state";
+import { startMatchingRun, useMatchingRun, useMatchingStatus, usePortalStats } from "@/lib/prototype-state";
 import { StatusPill } from "./StatusPill";
 
 const fmt = (n: number) => n.toLocaleString("bg-BG");
@@ -32,14 +31,14 @@ const fmt = (n: number) => n.toLocaleString("bg-BG");
 export function MatchingOverview() {
   const s = matchingSummary;
   const [rerun, setRerun] = useState(false);
-  const sent = useMatchSend();
   const run = useMatchingRun();
+  const st = usePortalStats();
   const status = matchingLabel[useMatchingStatus(currentEvent)];
   const cells = [
-    { label: run ? "Участници в matching" : "Готови за matching", value: fmt(s.participantsInRun) },
-    { label: "Предложени match-ове", value: run ? fmt(s.proposedMatches) : "—" },
-    { label: "Липсва информация", value: fmt(s.waiting) },
-    { label: "Одобрени", value: run ? fmt(sent ? sent.sent : s.approved) : "—" },
+    { label: run ? "Участници в matching" : "Готови за matching", value: fmt(run ? st.inRun : st.matchReady) },
+    { label: "Предложени match-ове", value: run ? fmt(st.inRun * currentEvent.topN) : "—" },
+    { label: "Липсва информация", value: fmt(st.matchInfoMissing) },
+    { label: "Одобрени", value: run ? `${fmt(st.approved)} / ${fmt(st.inRun)}` : "—" },
   ];
   return (
     <div className="panel overflow-hidden">
@@ -70,8 +69,8 @@ export function MatchingOverview() {
               className="h-11 sm:h-9"
               onClick={() => {
                 startMatchingRun();
-                toast(`Matching е стартиран за ${fmt(s.participantsInRun)} участници`, {
-                  description: `Прототип — ${activeMatchingProvider.name} не е извикан; показват се примерни резултати.`,
+                toast(`Matching е стартиран за ${fmt(st.matchReady)} участници`, {
+                  description: `Примерна операция — ${activeMatchingProvider.name} не е извикан; показват се примерни резултати.`,
                 });
               }}
             >
@@ -99,7 +98,8 @@ export function MatchingOverview() {
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display text-2xl font-medium text-plum">Пусни matching отново?</AlertDialogTitle>
             <AlertDialogDescription className="text-base text-foreground">
-              Съществуващите резултати ще бъдат заменени с нов matching run.
+              Съществуващите резултати ще бъдат заменени с нов matching run. В прототипа резултатите и одобренията остават
+              непроменени.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -153,7 +153,7 @@ export function MatchingAudit() {
 
 export function MatchingSummaryCard() {
   const s = matchingSummary;
-  const sent = useMatchSend();
+  const st = usePortalStats();
   const run = useMatchingRun();
   const status = matchingLabel[useMatchingStatus(currentEvent)];
   return (
@@ -164,10 +164,10 @@ export function MatchingSummaryCard() {
       </div>
       <p className="mt-0.5 text-xs text-muted-foreground">{s.provider} · {run ? run.at : "още не е стартиран"}</p>
       <dl className="mt-4 space-y-3">
-        <Row label={run ? "Участници в matching" : "Готови за matching"} value={fmt(s.participantsInRun)} />
-        <Row label="Предложени match-ове" value={run ? fmt(s.proposedMatches) : "—"} />
-        <Row label="Липсва информация" value={fmt(s.waiting)} />
-        <Row label="Изпратени match имейли" value={fmt(sent ? sent.sent : comms.matchEmailSent)} />
+        <Row label={run ? "Участници в matching" : "Готови за matching"} value={fmt(run ? st.inRun : st.matchReady)} />
+        <Row label="Одобрени match-ове" value={run ? fmt(st.approved) : "—"} />
+        <Row label="Чакат одобрение" value={run ? fmt(st.waitingApproval) : "—"} />
+        <Row label="Изпратени match имейли" value={fmt(st.emailsSent)} />
       </dl>
       <div className="mt-auto pt-4">
         <Button asChild size="sm" variant="outline" className="w-full">
@@ -188,16 +188,16 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 export function MatchingReadiness() {
-  const sent = useMatchSend();
+  const st = usePortalStats();
   const run = useMatchingRun();
   const total = eventStats.registrations;
   const rows: { label: string; value: string; tone?: string | undefined }[] = [
-    { label: "Валидни въпросници", value: `${fmt(eventStats.validQuestionnaires)} / ${fmt(total)}` },
-    { label: "Готови за matching", value: fmt(eventStats.matchReady), tone: "text-wine" },
+    { label: "Валидни въпросници", value: `${fmt(st.valid)} / ${fmt(total)}` },
+    { label: "Готови за matching", value: fmt(st.matchReady), tone: "text-wine" },
     { label: "Matching завършен", value: run ? "Да" : "Не", tone: run ? "text-success" : undefined },
-    { label: "Липсва информация за matching", value: fmt(eventStats.matchReview), tone: "text-warning" },
-    { label: "Готови match имейли", value: fmt(comms.matchEmailReady) },
-    { label: "Изпратени match имейли", value: fmt(sent ? sent.sent : comms.matchEmailSent) },
+    { label: "Липсва информация за matching", value: fmt(st.matchInfoMissing), tone: "text-warning" },
+    { label: "Одобрени match-ове", value: run ? fmt(st.approved) : "—", tone: st.approved ? "text-success" : undefined },
+    { label: "Изпратени match имейли", value: fmt(st.emailsSent) },
   ];
   return (
     <div className="panel">
