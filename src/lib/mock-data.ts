@@ -633,7 +633,9 @@ export interface WorkflowStep {
 }
 
 /** Detailed prototype state for the current event (matching enabled). */
-const currentWorkflow: WorkflowStep[] = [
+function buildCurrentWorkflow(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms): WorkflowStep[] {
+  const scheduledComms = buildScheduledComms(reminderPhase, followUpPhase, comms);
+  return [
   { n: "01", title: "Регистрация", status: "Завършено", state: "done", detail: `${eventStats.registrations} регистрации чрез Tally` },
   { n: "02", title: "Валидиране", status: "Завършено", state: "done", detail: `${eventStats.valid} валидни · ${eventStats.needsReview} за преглед` },
   {
@@ -647,6 +649,7 @@ const currentWorkflow: WorkflowStep[] = [
   { n: "05", title: "Match имейли", status: "Нужно е одобрение", state: "manual", detail: "Изпращат се само от организатор" },
   { n: "06", title: "Последваща връзка", status: scheduledComms.followUp.label, state: followUpPhase === "sent" ? "done" : "scheduled", detail: `${FOLLOW_UP_SEND_AT} · благодарност и обратна връзка` },
 ];
+}
 
 /** Steps depend on the format: matching events get Matching + Match emails, others get the Event itself. */
 export function workflowTitles(matchingEnabled: boolean) {
@@ -655,9 +658,9 @@ export function workflowTitles(matchingEnabled: boolean) {
     : ["Регистрация", "Валидиране", "Напомняне", "Събитие", "Последваща връзка"];
 }
 
-export function getWorkflow(e: PortalEvent, today: string = PROTOTYPE_TODAY): WorkflowStep[] {
-  if (e.id === currentEvent.id && e.matchingEnabled) return currentWorkflow;
-  const past = e.date < today;
+export function getWorkflow(e: PortalEvent, now: string = currentNow()): WorkflowStep[] {
+  if (e.id === currentEvent.id && e.matchingEnabled) return getTimeline(now).currentWorkflow;
+  const past = e.date < todayOf(now);
   return workflowTitles(e.matchingEnabled).map((title, i) => ({
     n: String(i + 1).padStart(2, "0"),
     title,
@@ -694,7 +697,9 @@ export interface Automation {
   failed: number | null;
 }
 
-export const automations: Automation[] = [
+function buildAutomations(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms): Automation[] {
+  const scheduledComms = buildScheduledComms(reminderPhase, followUpPhase, comms);
+  return [
   {
     key: "confirmation",
     title: "Потвърждение на регистрация",
@@ -744,8 +749,10 @@ export const automations: Automation[] = [
     failed: null,
   },
 ];
+}
 
-export const communicationStatus = [
+function buildCommunicationStatus(reminderPhase: CommPhase, followUpPhase: CommPhase, comms: Comms) {
+  return [
   {
     key: "confirmation",
     label: "Потвърждение",
@@ -783,6 +790,7 @@ export const communicationStatus = [
     failed: 0,
   },
 ];
+}
 
 export const systemFlow = [
   { label: "Tally", sub: "Регистрации" },
@@ -923,7 +931,8 @@ export interface ActivityEntry {
   tone: Tone;
 }
 
-export const activity: ActivityEntry[] = [
+function buildActivity(reminderPhase: CommPhase, comms: Comms): ActivityEntry[] {
+  return [
   { time: "09:15", text: "Google Sheet е синхронизиран", meta: `${eventStats.registrations} реда · без промени`, tone: "neutral" as Tone },
   reminderPhase === "sent"
     ? { time: REMINDER_SEND_AT.split(" · ")[0]!, text: "Напомнянията са изпратени", meta: `${comms.reminderSent} участници · ${REMINDER_SEND_AT} · n8n`, tone: "success" as Tone }
@@ -932,3 +941,35 @@ export const activity: ActivityEntry[] = [
   { time: "31.10", text: `${eventStats.needsReview} регистрации са маркирани за преглед`, meta: "Валидиране", tone: "warning" as Tone },
   { time: lastRegistered.registeredAt.split(" · ")[0]!, text: "Последна регистрация — местата са запълнени", meta: `${lastRegistered.id} · ${eventStats.women} жени / ${eventStats.men} мъже`, tone: "success" as Tone },
 ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Date-aware snapshot — one derivation for Dashboard, Automations,     */
+/* the event timeline, activity and notifications.                      */
+/* ------------------------------------------------------------------ */
+
+function buildTimeline(now: string) {
+  const reminderPhase = deriveCommPhase(REMINDER_AT, now);
+  const followUpPhase = deriveCommPhase(FOLLOW_UP_AT, now);
+  const comms = buildComms(reminderPhase, followUpPhase);
+  return {
+    now,
+    today: todayOf(now),
+    reminderPhase,
+    followUpPhase,
+    comms,
+    scheduledComms: buildScheduledComms(reminderPhase, followUpPhase, comms),
+    currentWorkflow: buildCurrentWorkflow(reminderPhase, followUpPhase, comms),
+    automations: buildAutomations(reminderPhase, followUpPhase, comms),
+    communicationStatus: buildCommunicationStatus(reminderPhase, followUpPhase, comms),
+    activity: buildActivity(reminderPhase, comms),
+  };
+}
+export type Timeline = ReturnType<typeof buildTimeline>;
+
+let cached: Timeline | null = null;
+/** Statuses at `now` (default: the real current time; tests pass a fixed value). */
+export function getTimeline(now: string = currentNow()): Timeline {
+  if (cached?.now !== now) cached = buildTimeline(now);
+  return cached;
+}
