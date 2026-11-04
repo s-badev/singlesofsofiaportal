@@ -15,8 +15,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { REMINDER_SEND_AT, currentEvent, participants as allParticipants, type Participant } from "@/lib/mock-data";
-import { useMatchSend } from "@/lib/prototype-state";
+import { REMINDER_SEND_AT, currentEvent, getParticipant, participants as allParticipants, type Participant } from "@/lib/mock-data";
+import { decideParticipant, usePortalStats, usePrototypeState, type Decision } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -24,11 +24,13 @@ const filters = [
   { key: "F", label: "Жени" },
   { key: "M", label: "Мъже" },
   { key: "valid", label: "Валидна анкета" },
-  { key: "review", label: "За преглед" },
+  { key: "reg-review", label: "Регистрация за преглед" },
+  { key: "match-info", label: "Липсва информация за matching" },
   { key: "ready", label: "Готови за matching" },
-  { key: "email", label: "Чака одобрение" },
+  { key: "approval", label: "Чака одобрение на match" },
 ] as const;
-type FilterKey = (typeof filters)[number]["key"];
+export type FilterKey = (typeof filters)[number]["key"];
+export const isFilterKey = (v: string): v is FilterKey => filters.some((f) => f.key === v);
 
 function matchesFilter(p: Participant, f: FilterKey) {
   switch (f) {
@@ -36,26 +38,18 @@ function matchesFilter(p: Participant, f: FilterKey) {
     case "M":
       return p.gender === f;
     case "valid":
-      return p.registration === "valid";
-    case "review":
-      return p.registration === "needs_review" || p.matching === "waiting";
+      return p.registration === "valid" && p.organizerStatus === "active";
+    case "reg-review":
+      return p.registration === "needs_review" && p.organizerStatus === "active";
+    case "match-info":
+      return p.matching === "waiting" && p.organizerStatus === "active";
     case "ready":
       return p.matching === "ready";
-    case "email":
+    case "approval":
       return p.matchEmail === "waiting";
   }
 }
 
-type Decision = "approved" | "kept" | "excluded";
-
-/** Participant as the organizer currently sees it, after prototype decisions. */
-function effective(p: Participant, d: Decision | undefined, matchSent: boolean): Participant {
-  let r = p;
-  if (d === "approved") r = { ...r, registration: "valid", attendance: "confirmed" };
-  if (d === "excluded") r = { ...r, organizerStatus: "excluded", matchEmail: "none", matching: "none" };
-  if (matchSent && r.matchEmail === "waiting") r = { ...r, matchEmail: "sent" };
-  return r;
-}
 
 /* Quiet treatment for normal states; pills are reserved for things that need attention. */
 function Ok({ children }: { children: ReactNode }) {
@@ -98,7 +92,7 @@ function ReminderCell({ p }: { p: Participant }) {
 }
 function MatchingCell({ p }: { p: Participant }) {
   if (p.matching === "ready") return <Ok>Готов за matching</Ok>;
-  if (p.matching === "waiting") return <StatusPill tone="warning">За преглед</StatusPill>;
+  if (p.matching === "waiting") return <StatusPill tone="warning">Липсва информация</StatusPill>;
   return dash;
 }
 function MatchEmailCell({ p }: { p: Participant }) {
@@ -128,17 +122,26 @@ function Avatar({ p, size }: { p: Participant; size: string }) {
 const needsAttention = (p: Participant) =>
   p.organizerStatus !== "active" || p.registration === "needs_review" || p.matching === "waiting";
 
-export function ParticipantsTable({ limit }: { limit?: number }) {
-  const [active, setActive] = useState<FilterKey[]>([]);
+export function ParticipantsTable({
+  limit,
+  initialFilter,
+  openId: controlledOpenId,
+  onOpenChange,
+}: {
+  limit?: number;
+  initialFilter?: FilterKey | undefined;
+  /** Optional controlled detail view (e.g. opened from global search). */
+  openId?: string | null;
+  onOpenChange?: (id: string | null) => void;
+}) {
+  const [active, setActive] = useState<FilterKey[]>(initialFilter ? [initialFilter] : []);
   const [q, setQ] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
-  const matchSent = !!useMatchSend();
-
-  const view = useMemo(
-    () => allParticipants.map((p) => effective(p, decisions[p.id], matchSent)),
-    [decisions, matchSent],
-  );
+  const [localOpenId, setLocalOpenId] = useState<string | null>(null);
+  const openId = controlledOpenId !== undefined ? controlledOpenId : localOpenId;
+  const setOpenId = (id: string | null) => (onOpenChange ? onOpenChange(id) : setLocalOpenId(id));
+  const proto = usePrototypeState();
+  const { view } = usePortalStats();
+  const decisions = proto.decisions;
 
   const rows = useMemo(() => {
     const genderFilters = active.filter((f) => f === "F" || f === "M");
@@ -159,10 +162,10 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
     setActive((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
 
   const decide = (p: Participant, d: Decision) => {
-    setDecisions((cur) => ({ ...cur, [p.id]: d }));
+    decideParticipant(p.id, d);
     setOpenId(null);
     const msg = { approved: "одобрен", kept: "оставен за преглед", excluded: "изключен" }[d];
-    toast(`${p.id} е ${msg}`, { description: "Прототип — решението не се записва никъде." });
+    toast(`${p.id} е ${msg}`, { description: "Примерна операция — запазва се само в този браузър." });
   };
 
   return (
@@ -296,7 +299,15 @@ export function ParticipantsTable({ limit }: { limit?: number }) {
             </SheetClose>
           </div>
           <div className="max-[431px]:px-5 max-[431px]:pt-5 max-[431px]:pb-[calc(2rem+env(safe-area-inset-bottom))]">
-            {open && <ParticipantDrawer p={open} decision={decisions[open.id]} onDecide={(d) => decide(open, d)} />}
+            {open && (
+              <ParticipantDrawer
+                p={open}
+                decision={decisions[open.id]}
+                approvedPartnerId={proto.approvals[open.id]}
+                runStarted={!!proto.matchingRun}
+                onDecide={(d) => decide(open, d)}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -309,7 +320,7 @@ const label = {
   questionnaire: { complete: "Попълнен", needs_review: "За преглед" },
   confirmation: { sent: "Изпратено", pending: "Чака", failed: "Неуспешно" },
   reminder: { scheduled: `Планирано · ${REMINDER_SEND_AT}`, sent: "Изпратено", failed: "Неуспешно", none: "—" },
-  matching: { ready: "Готов за matching", waiting: "Чака преглед", none: "Не се прилага" },
+  matching: { ready: "Готов за matching", waiting: "Липсва информация за matching", none: "Не се прилага" },
   matchEmail: { waiting: "Чака одобрение", approved: "Одобрено", sent: "Изпратено", none: "—" },
   organizerStatus: { active: "Активен", withdrawn: "Отказал участие", excluded: "Изключен" },
 } as const;
@@ -317,15 +328,23 @@ const label = {
 function ParticipantDrawer({
   p,
   decision,
+  approvedPartnerId,
+  runStarted,
   onDecide,
 }: {
   p: Participant;
   decision?: Decision | undefined;
+  approvedPartnerId?: string | undefined;
+  runStarted: boolean;
   onDecide: (d: Decision) => void;
 }) {
+  const partner = approvedPartnerId ? getParticipant(approvedPartnerId) : undefined;
+  const approvedMatch =
+    p.matching !== "ready" ? "—" : !runStarted ? "Matching не е стартиран" : partner ? `${partner.name} · ${partner.id}` : "Чака одобрение";
   const [confirmExclude, setConfirmExclude] = useState(false);
   const needsReview = p.registration === "needs_review" && p.organizerStatus === "active";
-  const attention = (v: string) => ["Чака преглед", "За преглед", "Неуспешно", "Изключен", "Отказал участие"].includes(v);
+  const attention = (v: string) =>
+    ["Липсва информация за matching", "За преглед", "Неуспешно", "Изключен", "Отказал участие"].includes(v);
 
   const facts: [string, string][] = [
     ["Пол", p.gender === "F" ? "Жена" : "Мъж"],
@@ -342,6 +361,7 @@ function ParticipantDrawer({
     ["Имейл за потвърждение", label.confirmation[p.confirmation]],
     ["Напомняне", label.reminder[p.reminder]],
     ["Matching", label.matching[p.matching]],
+    ["Одобрен match", approvedMatch],
     ["Match имейл", label.matchEmail[p.matchEmail]],
     ["Статус при организатора", label.organizerStatus[p.organizerStatus]],
   ];
