@@ -14,23 +14,22 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { comms, eventStats } from "@/lib/mock-data";
-import { confirmMatchSend, useMatchSend, useMatchingRun } from "@/lib/prototype-state";
+import { sendMatchEmails, useMatchSend, usePortalStats } from "@/lib/prototype-state";
 
+const people = (n: number) => `${n} ${n === 1 ? "участник" : "участници"}`;
+
+/** Match emails go only to participants with an organizer-approved match, and only after confirmation. */
 export function MatchEmailControl() {
   const [confirm, setConfirm] = useState(false);
-  const result = useMatchSend();
-  const ready = comms.matchEmailReady;
-  const review = comms.matchEmailHeld;
-  const total = eventStats.valid;
-  const sent = !!result;
-  const run = useMatchingRun();
+  const send = useMatchSend();
+  const st = usePortalStats();
+  const run = st.runStarted;
+  const eligible = st.eligibleToSend;
 
   const steps = [
     { label: run ? "Matching завършен" : "Matching не е стартиран", state: run ? "done" : "current" },
-    { label: "Преглед от организатор", state: sent ? "done" : run ? "current" : "todo" },
-    { label: `Готови за изпращане · ${ready}`, state: sent ? "done" : "todo" },
-    { label: sent ? "Изпратено" : "Изпращане на match имейли", state: sent ? "done" : "todo" },
+    { label: `Одобрени · ${st.approved} от ${st.inRun || st.matchReady}`, state: !run ? "todo" : st.waitingApproval === 0 ? "done" : "current" },
+    { label: `Изпратени · ${st.emailsSent}`, state: st.emailsSent > 0 ? (eligible > 0 ? "current" : "done") : "todo" },
   ];
 
   return (
@@ -43,8 +42,8 @@ export function MatchEmailControl() {
           </div>
           <h2 className="mt-2 font-display text-3xl text-plum">Match имейли</h2>
           <p className="mt-1 max-w-lg text-sm text-muted-foreground">
-            Имейлите с резултати никога не тръгват автоматично. Прегледайте двойките и изпратете, когато сте готови.
-            Името и контактът на най-доброто съвпадение се показват на участника само след одобрение.
+            Имейл получават само участниците с одобрен match. Нищо не тръгва автоматично — изпращането става след
+            вашето потвърждение.
           </p>
           <ol className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
             {steps.map((step, i) => (
@@ -64,56 +63,54 @@ export function MatchEmailControl() {
               </li>
             ))}
           </ol>
-          {result ? (
-            <div className="mt-4 flex flex-wrap gap-6">
-              <Stat label="Изпратени" value={result.sent} accent />
-              <Stat label="Неуспешни" value={result.failed} />
-              <Stat label="Пропуснати · чакат преглед" value={result.skipped} warn />
-            </div>
-          ) : (
-            <div className="mt-4 flex flex-wrap gap-6">
-              <Stat label="Валидни профила" value={total} />
-              <Stat label="Готови" value={ready} accent />
-              <Stat label="Чакат преглед" value={review} warn />
-            </div>
-          )}
+          <div className="mt-4 flex flex-wrap gap-6">
+            <Stat label="Одобрени" value={st.approved} accent />
+            <Stat label="Чакат одобрение" value={st.waitingApproval} warn />
+            <Stat label="Изпратени" value={st.emailsSent} />
+            {send && <Stat label="Неуспешни" value={send.failed} />}
+          </div>
+          {send && <p className="mt-3 text-[11px] text-muted-foreground">Последно изпращане: {send.at} · примерна операция — няма реално изпратени имейли.</p>}
         </div>
         <div className="flex flex-col justify-center gap-2 border-t border-border bg-muted/40 p-5 md:border-t-0 md:border-l">
           <Button asChild className="h-11 md:h-9">
             {run ? <Link to="/results">Преглед на двойките</Link> : <Link to="/matching">Към matching</Link>}
           </Button>
-          <Button variant="outline" className="h-11 md:h-9" disabled={!run} onClick={() => setConfirm(true)}>
-            <Send /> {sent ? "Изпрати отново" : "Изпрати match имейли"}
+          <Button variant="outline" className="h-11 md:h-9" disabled={!run || eligible === 0} onClick={() => setConfirm(true)}>
+            <Send /> {st.emailsSent > 0 ? `Изпрати на новите одобрени · ${eligible}` : `Изпрати match имейли · ${eligible}`}
           </Button>
+          {run && eligible === 0 && (
+            <p className="max-w-[16rem] text-[11px] text-muted-foreground">
+              {st.approved === 0 ? "Първо одобрете match-ове в Резултати." : "Всички одобрени вече са получили имейл."}
+            </p>
+          )}
         </div>
       </div>
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent className="bg-card">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-2xl font-medium text-plum">
-              {sent ? "Повторно изпращане" : "Потвърдете изпращането"}
-            </AlertDialogTitle>
+            <AlertDialogTitle className="font-display text-2xl font-medium text-plum">Потвърдете изпращането</AlertDialogTitle>
             <AlertDialogDescription className="text-base text-foreground">
-              {sent
-                ? `Match имейлите вече са изпратени. Същите ${ready} участници ще получат имейла отново.`
-                : `Ще бъдат изпратени персонализирани match имейли до ${ready} участници.`}
+              Ще бъдат изпратени match имейли до {eligible} {eligible === 1 ? "одобрен участник" : "одобрени участници"}.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <p className="text-sm text-muted-foreground">
-            {review} участници остават за преглед и няма да получат имейл.
-          </p>
+          {st.waitingApproval > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {people(st.waitingApproval)} все още {st.waitingApproval === 1 ? "чака" : "чакат"} одобрение и няма да получат имейл.
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">Примерна операция — няма реално изпратени имейли.</p>
           <AlertDialogFooter>
             <AlertDialogCancel>Отказ</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                const r = confirmMatchSend();
-                toast(`${r.sent} изпратени · ${r.failed} неуспешни · ${r.skipped} чакат преглед`, {
-                  description: "Прототип — няма връзка с n8n, нищо не е изпратено.",
+                const r = sendMatchEmails();
+                toast(`${r.sent} изпратени · ${r.failed} неуспешни · ${r.waiting} чакат одобрение`, {
+                  description: "Примерна операция — няма реално изпратени имейли.",
                 });
               }}
             >
-              {sent ? "Изпрати отново" : "Потвърди изпращането"}
+              Потвърди изпращането
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
