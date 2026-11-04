@@ -31,7 +31,7 @@ const fmt = new Intl.DateTimeFormat("en-CA", {
 /** Date → "YYYY-MM-DDTHH:mm" in Sofia time. */
 export function toPortalTime(d: Date): string {
   const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+  return `${p["year"]}-${p["month"]}-${p["day"]}T${p["hour"]}:${p["minute"]}`;
 }
 
 /** Current portal time. The only place the real clock is read. */
