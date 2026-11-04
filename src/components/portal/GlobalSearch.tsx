@@ -111,7 +111,7 @@ function SearchBox({ variant, onDone }: { variant: "overlay" | "panel"; onDone?:
   );
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full min-w-0">
       <div className="flex items-center gap-2 rounded-md border border-input bg-card px-3 text-sm focus-within:border-wine/50">
         <Search className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.6} />
         <input
@@ -165,7 +165,7 @@ export function MobileSearchButton() {
         <Search className="size-4" strokeWidth={1.6} />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="top-4 w-[calc(100vw-1.5rem)] max-w-md translate-y-0 bg-card p-4 sm:top-[10%]">
+        <DialogContent className="top-4 w-[calc(100vw-1.5rem)] max-w-md translate-y-0 grid-cols-1 bg-card p-4 sm:top-[10%] [&>*]:min-w-0">
           <DialogTitle className="font-display text-2xl font-medium text-plum">Търсене</DialogTitle>
           <DialogDescription className="sr-only">Търсене на участник по име или ID, или на събитие</DialogDescription>
           <SearchBox variant="panel" onDone={() => setOpen(false)} />
