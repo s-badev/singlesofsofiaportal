@@ -143,7 +143,7 @@ function EventRow({ e }: { e: PortalEvent }) {
             <MapPin className="size-3" /> {e.venue ? `${e.venue}, ${e.city}` : past ? e.city : `${e.city} · локация: ${PENDING.toLowerCase()}`}
           </span>
           {e.matchingEnabled && e.questionnaireRequired !== null && (
-            <span>Въпросник: {questionnaireLabel(e).toLowerCase()}</span>
+            <span>Въпросник: {questionnaireLabel(e, today).toLowerCase()}</span>
           )}
           {!(past && noAges) && (
             <span>

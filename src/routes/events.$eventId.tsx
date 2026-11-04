@@ -1,4 +1,4 @@
-import { useMatchingStatus } from "@/lib/prototype-state";
+import { useMatchingStatus, useTimeline } from "@/lib/prototype-state";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
@@ -76,7 +76,7 @@ function EventDetail() {
     ["Град", e.city],
     ["Статус", status.label],
     ["Тип събитие", eventTypeLabel[e.eventType]],
-    ["Matching въпросник", questionnaireLabel(e)],
+    ["Matching въпросник", questionnaireLabel(e, today)],
     ...(e.matchingEnabled
       ? ([["Matching доставчик", isCurrent ? activeMatchingProvider.name : missing]] as [string, string][])
       : []),
@@ -118,8 +118,8 @@ function EventDetail() {
           <div className="mt-2 text-sm text-muted-foreground">
             {[
               e.dateLabel,
-              e.time ?? (isPastEvent(e) ? null : "Часът се уточнява"),
-              e.venue ? `${e.venue}, ${e.city}` : isPastEvent(e) ? e.city : `Локацията се уточнява · ${e.city}`,
+              e.time ?? (isPastEvent(e, today) ? null : "Часът се уточнява"),
+              e.venue ? `${e.venue}, ${e.city}` : isPastEvent(e, today) ? e.city : `Локацията се уточнява · ${e.city}`,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -170,7 +170,7 @@ function EventDetail() {
               <p className="mt-1 text-xs text-muted-foreground">Регистрирани, потвърдени и лимит — поотделно за жени и мъже.</p>
               {e.women === null || e.men === null ? (
                 <p className="mt-5 text-sm text-muted-foreground">
-                  {isPastEvent(e) ? "Няма въведени данни за регистрациите." : `Регистрации и капацитет: ${PENDING.toLowerCase()}.`}
+                  {isPastEvent(e, today) ? "Няма въведени данни за регистрациите." : `Регистрации и капацитет: ${PENDING.toLowerCase()}.`}
                 </p>
               ) : (
                 <div className="mt-4 space-y-4">

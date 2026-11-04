@@ -1,7 +1,7 @@
 import { Check, Clock, Hand, Sparkles } from "lucide-react";
 
 import { currentEvent, getWorkflow, type PortalEvent, type StepState } from "@/lib/mock-data";
-import { useMatchingStatus } from "@/lib/prototype-state";
+import { useMatchingStatus, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
