@@ -4,8 +4,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { automations, communicationStatus, currentEvent, failedEmails } from "@/lib/mock-data";
-import { useMatchSend, usePortalStats } from "@/lib/prototype-state";
+import { currentEvent, failedEmails } from "@/lib/mock-data";
+import { useMatchSend, usePortalStats, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 import { StatusPill } from "./StatusPill";
 
@@ -19,6 +19,7 @@ const icons = {
 export function AutomationCards() {
   const send = useMatchSend();
   const st = usePortalStats();
+  const { automations } = useTimeline();
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {automations.map((base) => {
@@ -94,7 +95,7 @@ export function CommunicationPanels() {
         </Button>
       </div>
       <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
-        {communicationStatus.map((c) => {
+        {useTimelineStatus().map((c) => {
           const isMatch = c.key === "match";
           const pool = st.runStarted ? st.inRun : st.matchReady;
           const value = isMatch ? `${st.emailsSent} / ${pool}` : c.value;
@@ -160,4 +161,9 @@ export function CommunicationPanels() {
       </Dialog>
     </div>
   );
+}
+
+/** Communication status rows at the current time. */
+function useTimelineStatus() {
+  return useTimeline().communicationStatus;
 }

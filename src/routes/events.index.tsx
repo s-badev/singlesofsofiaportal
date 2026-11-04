@@ -8,7 +8,6 @@ import { StatusPill } from "@/components/portal/StatusPill";
 import { Button } from "@/components/ui/button";
 import {
   PENDING,
-  PROTOTYPE_TODAY,
   ageRange,
   communicationLabel,
   currentEvent,
@@ -22,7 +21,7 @@ import {
   matchingLabel,
   type PortalEvent,
 } from "@/lib/mock-data";
-import { useMatchingStatus } from "@/lib/prototype-state";
+import { useMatchingStatus, useTimeline } from "@/lib/prototype-state";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/events/")({
@@ -39,21 +38,21 @@ export const Route = createFileRoute("/events/")({
 
 type Filter = "upcoming" | "active" | "completed" | "all";
 
-const filters: { key: Filter; label: string; test: (e: PortalEvent) => boolean }[] = [
-  { key: "upcoming", label: "Предстоящи", test: (e) => e.date >= PROTOTYPE_TODAY },
+const filters: { key: Filter; label: string; test: (e: PortalEvent, today: string) => boolean }[] = [
+  { key: "upcoming", label: "Предстоящи", test: (e, today) => e.date >= today },
   {
     key: "active",
     label: "Активни",
-    test: (e) => {
-      const s = deriveEventStatus(e);
+    test: (e, today) => {
+      const s = deriveEventStatus(e, today);
       return s === "registration_open" || s === "registration_closed" || e.communication === "active";
     },
   },
   {
     key: "completed",
     label: "Завършени",
-    test: (e) => {
-      const s = deriveEventStatus(e);
+    test: (e, today) => {
+      const s = deriveEventStatus(e, today);
       return s === "completed" || s === "archived";
     },
   },
@@ -110,8 +109,9 @@ function EventsPage() {
 }
 
 function EventRow({ e }: { e: PortalEvent }) {
-  const status = eventStatusLabel[deriveEventStatus(e)];
-  const past = isPastEvent(e);
+  const { today } = useTimeline();
+  const status = eventStatusLabel[deriveEventStatus(e, today)];
+  const past = isPastEvent(e, today);
   const matching = useMatchingStatus(e);
   const noAges = e.womenAgeMin === null && e.menAgeMin === null;
   const noCapacity = e.women === null && e.womenCapacity === null && e.men === null && e.menCapacity === null;

@@ -62,9 +62,10 @@ export const Route = createFileRoute("/events/$eventId")({
 function EventDetail() {
   const { event: e } = Route.useLoaderData();
   const isCurrent = e.id === currentEvent.id;
-  const status = eventStatusLabel[deriveEventStatus(e)];
+  const { today } = useTimeline();
+  const status = eventStatusLabel[deriveEventStatus(e, today)];
   const matching = useMatchingStatus(e);
-  const missing = missingText(e);
+  const missing = missingText(e, today);
 
   const info: [string, string, boolean?][] = [
     ["Event ID", e.id, true],
