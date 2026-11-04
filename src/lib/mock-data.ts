@@ -15,21 +15,21 @@ import terrace from "@/assets/event-terrace.jpg";
 import retro from "@/assets/event-retro.jpg";
 import cocktail from "@/assets/event-cocktail.jpg";
 
+import { currentNow, todayOf } from "./clock";
+
 export type Tone = "success" | "warning" | "wine" | "gold" | "info" | "neutral" | "danger";
 
 /** Shown wherever a real value is not known yet. Never invent a value instead. */
 export const PENDING = "Очаква информация";
 
-/**
- * The prototype's "today". Statuses are derived from this and the event dates,
- * so swapping it for `new Date()` later makes the whole portal date-aware.
+/*
+ * "Now" comes from the central clock (`./clock`): the real date/time in normal use,
+ * an explicit value in tests. Every date-aware helper takes an optional `now`/`today`.
  */
-export const PROTOTYPE_NOW = "2026-11-04T15:30";
-export const PROTOTYPE_TODAY = PROTOTYPE_NOW.slice(0, 10);
 
-/** Scheduled communication is "sent" once the prototype clock passes its time. One derivation for every page. */
+/** Scheduled communication is "sent" once the clock passes its time (simulated — nothing is sent). One derivation for every page. */
 export type CommPhase = "scheduled" | "sent";
-export function deriveCommPhase(scheduledAt: string, now: string = PROTOTYPE_NOW): CommPhase {
+export function deriveCommPhase(scheduledAt: string, now: string = currentNow()): CommPhase {
   return now >= scheduledAt ? "sent" : "scheduled";
 }
 /** "2026-11-02T10:00" → "02.11 · 10:00" */
@@ -247,7 +247,7 @@ function daysBetween(fromIso: string, toIso: string) {
  */
 export function deriveEventStatus(
   e: Pick<PortalEvent, "date" | "registrationOpensAt" | "registrationDeadline">,
-  today: string = PROTOTYPE_TODAY,
+  today: string = todayOf(currentNow()),
 ): EventStatus {
   if (e.date < today) {
     return daysBetween(e.date, today) > ARCHIVE_AFTER_DAYS ? "archived" : "completed";
@@ -287,13 +287,13 @@ export const communicationLabel: Record<CommunicationStatus, { label: string; to
 };
 
 /** Past events are finished records: a missing optional field is "—", not "still waiting". */
-export function isPastEvent(e: Pick<PortalEvent, "date">, today: string = PROTOTYPE_TODAY) {
+export function isPastEvent(e: Pick<PortalEvent, "date">, today: string = todayOf(currentNow())) {
   return e.date < today;
 }
 
 /** Text for an unknown field: PENDING only while the event is still ahead. */
-export function missingText(e: Pick<PortalEvent, "date">) {
-  return isPastEvent(e) ? "—" : PENDING;
+export function missingText(e: Pick<PortalEvent, "date">, today: string = todayOf(currentNow())) {
+  return isPastEvent(e, today) ? "—" : PENDING;
 }
 
 export const eventTypeLabel: Record<EventType, string> = {
@@ -302,9 +302,12 @@ export const eventTypeLabel: Record<EventType, string> = {
 };
 
 /** "Matching въпросник" value; unknown on a past event → "—", never guessed. */
-export function questionnaireLabel(e: Pick<PortalEvent, "date" | "eventType" | "questionnaireRequired">) {
+export function questionnaireLabel(
+  e: Pick<PortalEvent, "date" | "eventType" | "questionnaireRequired">,
+  today: string = todayOf(currentNow()),
+) {
   if (e.eventType === "non_matching") return "Не се изисква";
-  if (e.questionnaireRequired === null) return missingText(e);
+  if (e.questionnaireRequired === null) return missingText(e, today);
   return e.questionnaireRequired ? "Задължителен" : "Не се изисква";
 }
 
@@ -390,7 +393,7 @@ const incompleteQuestionnaire = new Set(["P034", "P089"]);
 const matchWaiting = new Set(["P012", "P039", "P058", "P097"]);
 const MATCH_WAITING_NOTE = "Липсва задължителна информация за matching";
 
-/** Prototype timestamps — "now" is PROTOTYPE_NOW. */
+/** Prototype timestamps (Sofia time). */
 export const VALIDATED_AT = "31.10 · 18:40";
 export const REVIEW_FLAGGED_AT = "31.10 · 18:40";
 /** Reminder: 3 days before the event. Follow-up: the day after. */
@@ -398,8 +401,6 @@ export const REMINDER_AT = "2026-11-02T10:00";
 export const FOLLOW_UP_AT = "2026-11-06T11:00";
 export const REMINDER_SEND_AT = formatSlot(REMINDER_AT);
 export const FOLLOW_UP_SEND_AT = formatSlot(FOLLOW_UP_AT);
-export const reminderPhase = deriveCommPhase(REMINDER_AT);
-export const followUpPhase = deriveCommPhase(FOLLOW_UP_AT);
 
 function pad(n: number) {
   return n.toString().padStart(3, "0");
@@ -431,7 +432,8 @@ function buildParticipants(): Participant[] {
       organizerStatus: "active",
       questionnaire: incompleteQuestionnaire.has(id) ? "needs_review" : "complete",
       confirmation: valid ? "sent" : "pending",
-      reminder: valid ? (reminderPhase === "sent" ? "sent" : "scheduled") : "none",
+      // Recipients of the reminder; whether it has gone out is date-derived (see participantReminder).
+      reminder: valid ? "scheduled" : "none",
       matching: valid ? (waiting ? "waiting" : "ready") : "none",
       matchEmail: valid && !waiting ? "waiting" : "none",
       lastActivity: !valid
