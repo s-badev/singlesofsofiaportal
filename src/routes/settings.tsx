@@ -1,4 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { resetPrototypeState } from "@/lib/prototype-state";
 
 import { PageHeader } from "@/components/portal/AppShell";
 import { StatusPill } from "@/components/portal/StatusPill";
@@ -144,6 +160,44 @@ function SettingsPage() {
           <div className="flex flex-wrap justify-between gap-2"><dt>Напомняне</dt><dd className="tabular-nums">{REMINDER_SEND_AT}</dd></div>
           <div className="flex flex-wrap justify-between gap-2"><dt>Последваща връзка</dt><dd className="tabular-nums">{FOLLOW_UP_SEND_AT}</dd></div>
         </dl>
+      </div>
+
+      <div className="rounded-lg border border-dashed border-border p-5">
+        <div className="eyebrow text-muted-foreground">Само за прототипа</div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-xl text-sm text-muted-foreground">
+            Стартираният matching, одобренията, решенията за участници и примерното изпращане се пазят в този браузър.
+            Нулирането връща началното състояние; събитията и участниците не се променят.
+          </p>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" className="h-11 sm:h-9">
+                <RotateCcw /> Нулирай примерните данни
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="bg-card">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="font-display text-2xl font-medium text-plum">Нулиране на примерните данни?</AlertDialogTitle>
+                <AlertDialogDescription className="text-base text-foreground">
+                  Ще бъдат изчистени стартираният matching, одобрените match-ове, решенията за участници, примерното
+                  изпращане и записаната активност.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <p className="text-xs text-muted-foreground">Действие само за прототипа — няма връзка с реални системи.</p>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Отказ</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    resetPrototypeState();
+                    toast("Примерните данни са нулирани", { description: "Порталът е в началното си състояние." });
+                  }}
+                >
+                  Нулирай
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </div>
     </div>
   );
