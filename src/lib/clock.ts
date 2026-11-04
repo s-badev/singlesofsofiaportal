@@ -7,7 +7,7 @@
  * Normal use → the real current date/time.
  * Automated tests → pass an explicit `now` to the helpers, or pin it with `setNowOverride()`.
  */
-import { useSyncExternalStore } from "react";
+import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from "react";
 
 export const PORTAL_TIME_ZONE = "Europe/Sofia";
 
@@ -64,7 +64,19 @@ function subscribe(cb: () => void) {
   };
 }
 
+/*
+ * The server-rendered page and the browser's first (hydration) render must agree, so both use the
+ * time the page was rendered at (sent along with the page). Right after hydration React switches
+ * to the browser's own clock, which is what the organizer then sees.
+ */
+const RenderedAt = createContext<string | null>(null);
+
+export function NowProvider({ renderedAt, children }: { renderedAt: string; children: ReactNode }) {
+  return createElement(RenderedAt.Provider, { value: renderedAt }, children);
+}
+
 /** Current portal time, minute precision, kept fresh while the page is open. */
 export function useNow(): string {
-  return useSyncExternalStore(subscribe, currentNow, currentNow);
+  const renderedAt = useContext(RenderedAt);
+  return useSyncExternalStore(subscribe, currentNow, () => renderedAt ?? currentNow());
 }
